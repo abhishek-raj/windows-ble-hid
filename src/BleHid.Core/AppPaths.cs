@@ -29,4 +29,7 @@ public static class AppPaths
 
     /// <summary>Path of the global shortcuts configuration file.</summary>
     public static string ShortcutsConfig => InRoot("shortcuts.json");
+
+    /// <summary>Hosts that get the Apple ISO key swap.</summary>
+    public static string IsoKeySwapConfig => InRoot("iso-key-swap.json");
 }

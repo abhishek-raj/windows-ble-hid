@@ -16,6 +16,24 @@ public sealed class TargetOption : INotifyPropertyChanged
     public TargetKind Kind { get; init; }
     public string? DeviceId { get; init; }
 
+    /// <summary>The host's name as it reports it; per-host settings are keyed by it.</summary>
+    public string? HostName { get; init; }
+
+    /// <summary>Settings keyed by name need one, so a host is offered them once its name is known.</summary>
+    public bool HasHostSettings => Kind == TargetKind.Host && !string.IsNullOrWhiteSpace(HostName);
+
+    private bool _isoKeySwap;
+    public bool IsoKeySwap
+    {
+        get => _isoKeySwap;
+        set
+        {
+            if (_isoKeySwap == value) return;
+            _isoKeySwap = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsoKeySwap)));
+        }
+    }
+
     private bool _isSelected;
     public bool IsSelected
     {

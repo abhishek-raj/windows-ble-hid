@@ -305,6 +305,7 @@ notification-area menu, or type `quit` in the CLI, before rebuilding to avoid `M
 | `capture <ms>` | Same, with a custom pointer report interval |
 | `host` | List subscribed hosts and the current target |
 | `host <n\|next\|local\|all>` | Choose the target |
+| `host <n> iso-swap <on\|off>` | Swap `^` and `<` for an Apple device with a European layout ([details](#apple-devices-swap-two-keys-on-european-layouts)) |
 | `gesture` | Show whether shake-to-switch is on |
 | `gesture <on\|off>` | Toggle shake-to-switch; applies to a running session |
 | `status` | Advertisement state, subscriber counts, current target, lock keys |
@@ -433,6 +434,29 @@ sends the same positions to all hosts, so different host layouts can produce dif
 
 The receiver's layout can still differ from Windows for the same physical key. For example,
 Apple's German layout places `@` on Option+L rather than AltGr+Q.
+
+#### Apple devices swap two keys on European layouts
+
+With a German layout, an iPad or iPhone types `<` on the key below Esc and `^` on the ISO key
+beside left Shift, the reverse of the key labels. Apple maps these two keys the way its own
+European keyboards send them, which is the opposite of PC keyboards. Measured on an iPad with
+the German layout: the result was the same with **Keyboard Type** set to ANSI or ISO, so that
+setting does not fix it. With the US layout the keys were correct, so BleHid can't simply swap
+them for every Apple device.
+
+If those two keys type each other's characters on a device, turn on the swap for that device:
+
+- **Desktop app:** tick **Swap ^ and < keys (Apple)** under the device on the **Capture** page.
+- **CLI:** `host <n> iso-swap on` (`off` to undo); `host` lists devices with the swap turned on.
+- **Config file:** `%LOCALAPPDATA%\BleHid\iso-key-swap.json`, listing device names:
+
+  ```json
+  { "Hosts": ["Ana's iPad"] }
+  ```
+
+The setting is stored by device name, so it survives forgetting and re-pairing, and the file is
+watched, so a change reaches a running session or background mode at once. When input is
+broadcast to several devices, each one gets the keys its own setting asks for.
 
 #### Behavior change from v0.6.0 and earlier
 
