@@ -4,22 +4,14 @@ using System.Text.Json;
 namespace BleHid.Core;
 
 /// <summary>
-/// Hosts that get the ISO key swap, by name so the choice survives forgetting and re-pairing.
-/// Apple devices map the key below Esc and the key beside left Shift the way Apple's own ISO
-/// keyboards send them, which is the reverse of PC keyboards: on German, ^ and &lt; trade places.
-/// It depends on the host's layout, not just its maker, so it stays a per-host choice.
+/// A per-host on/off setting, stored as the names of the hosts it is on for, so the choice
+/// survives forgetting and re-pairing. Names match case-insensitively.
 /// </summary>
-public sealed class IsoKeySwapSettings
+public sealed class HostNameSet
 {
-    /// <summary>The key below Esc on PC keyboards: ` on US, ^ on German.</summary>
-    public const byte GraveUsage = 0x35;
-
-    /// <summary>The ISO key beside left Shift: &lt; on German, \ on UK.</summary>
-    public const byte NonUsBackslashUsage = 0x64;
-
     private readonly HashSet<string> _hosts;
 
-    private IsoKeySwapSettings(IEnumerable<string> hosts, string? warning)
+    private HostNameSet(IEnumerable<string> hosts, string? warning)
     {
         _hosts = new HashSet<string>(
             hosts.Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => name.Trim()),
@@ -27,7 +19,7 @@ public sealed class IsoKeySwapSettings
         Warning = warning;
     }
 
-    public static IsoKeySwapSettings None { get; } = new([], null);
+    public static HostNameSet None { get; } = new([], null);
 
     public IReadOnlyCollection<string> Hosts => _hosts;
 
@@ -36,7 +28,7 @@ public sealed class IsoKeySwapSettings
 
     public bool IsEnabledFor(string? hostName) => hostName is not null && _hosts.Contains(hostName.Trim());
 
-    public IsoKeySwapSettings With(string hostName, bool enabled)
+    public HostNameSet With(string hostName, bool enabled)
     {
         var hosts = new HashSet<string>(_hosts, StringComparer.OrdinalIgnoreCase);
         if (enabled) hosts.Add(hostName.Trim());
@@ -44,34 +36,7 @@ public sealed class IsoKeySwapSettings
         return new(hosts, null);
     }
 
-    /// <summary>The report this host should receive: a copy with the two keys exchanged, or the original.</summary>
-    public byte[] ReportFor(string? hostName, byte[] report) =>
-        IsEnabledFor(hostName) ? Swap(report) : report;
-
-    /// <summary>Exchanges the two key usages in a keyboard report; modifiers are untouched.</summary>
-    internal static byte[] Swap(byte[] report)
-    {
-        var swapped = (byte[])report.Clone();
-        for (var i = 2; i < swapped.Length; i++)
-        {
-            swapped[i] = swapped[i] switch
-            {
-                GraveUsage => NonUsBackslashUsage,
-                NonUsBackslashUsage => GraveUsage,
-                var usage => usage
-            };
-        }
-        return swapped;
-    }
-
-    internal static bool ContainsSwappedKey(byte[] report)
-    {
-        for (var i = 2; i < report.Length; i++)
-            if (report[i] is GraveUsage or NonUsBackslashUsage) return true;
-        return false;
-    }
-
-    internal bool SameSettingsAs(IsoKeySwapSettings other) => _hosts.SetEquals(other._hosts);
+    internal bool SameSettingsAs(HostNameSet other) => _hosts.SetEquals(other._hosts);
 
     public bool TrySave(string path, out string? error)
     {
@@ -97,7 +62,7 @@ public sealed class IsoKeySwapSettings
         }
     }
 
-    public static IsoKeySwapSettings Load(string path)
+    public static HostNameSet Load(string path)
     {
         if (!File.Exists(path)) return None;
 
@@ -111,7 +76,7 @@ public sealed class IsoKeySwapSettings
         }
     }
 
-    internal static IsoKeySwapSettings Parse(string json)
+    internal static HostNameSet Parse(string json)
     {
         var model = JsonSerializer.Deserialize<FileModel>(json, new JsonSerializerOptions
         {
@@ -126,7 +91,7 @@ public sealed class IsoKeySwapSettings
     }
 }
 
-/// <summary>Watches <see cref="AppPaths.IsoKeySwapConfig"/> so a change reaches running sessions.</summary>
-public sealed class IsoKeySwapWatcher(string path) : SettingsFileWatcher<IsoKeySwapSettings>(
-    path, IsoKeySwapSettings.Load, (current, reloaded) => current.SameSettingsAs(reloaded),
+/// <summary>Watches a <see cref="HostNameSet"/> file so a change reaches running sessions.</summary>
+public sealed class HostNameSetWatcher(string path) : SettingsFileWatcher<HostNameSet>(
+    path, HostNameSet.Load, (current, reloaded) => current.SameSettingsAs(reloaded),
     settings => settings.Warning is not null);

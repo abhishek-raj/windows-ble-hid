@@ -34,7 +34,8 @@ public sealed class BleHidPeripheral : IAsyncDisposable
         PointerPacingOverrides.Load(AppPaths.InRoot("pointer-pacing.json"));
     // Watched rather than loaded once, so the app, the CLI and a hand edit all reach a running
     // peripheral, including background mode in another process.
-    private readonly IsoKeySwapWatcher _isoKeySwap = new(AppPaths.IsoKeySwapConfig);
+    private readonly HostNameSetWatcher _isoKeySwap = new(AppPaths.IsoKeySwapConfig);
+    private readonly HostNameSetWatcher _reverseScroll = new(AppPaths.ReverseScrollConfig);
     private int _pacingWarningLogged;
     private string? _selectedHostId;
     private bool _localOnly;
@@ -120,11 +121,14 @@ public sealed class BleHidPeripheral : IAsyncDisposable
         _protection = requireEncryption
             ? GattProtectionLevel.EncryptionRequired
             : GattProtectionLevel.Plain;
-        _isoKeySwap.Changed += settings =>
-        {
-            if (settings.Warning is { } warning) Log?.Invoke($"[keys] {warning}");
-            IsoKeySwapChanged?.Invoke();
-        };
+        _isoKeySwap.Changed += OnHostSettingsChanged;
+        _reverseScroll.Changed += OnHostSettingsChanged;
+    }
+
+    private void OnHostSettingsChanged(HostNameSet settings)
+    {
+        if (settings.Warning is { } warning) Log?.Invoke($"[host] {warning}");
+        HostSettingsChanged?.Invoke();
     }
 
     private void Record(string step, string detail, bool ok)
@@ -513,28 +517,39 @@ public sealed class BleHidPeripheral : IAsyncDisposable
     private Task NotifyKeyboardAsync(byte[] report)
     {
         var swap = _isoKeySwap.Current;
-        if (swap.Hosts.Count == 0 || !IsoKeySwapSettings.ContainsSwappedKey(report))
+        if (swap.Hosts.Count == 0 || !IsoKeySwap.ContainsSwappedKey(report))
             return NotifyAsync(_keyboardInput, report);
         return NotifyAsync(_keyboardInput, report,
-            deviceId => swap.ReportFor(_hostNames.GetValueOrDefault(deviceId), report));
+            deviceId => IsoKeySwap.ReportFor(swap, _hostNames.GetValueOrDefault(deviceId), report));
     }
 
     /// <summary>Whether the named host gets the Apple ISO key swap.</summary>
     public bool IsoKeySwapFor(string? hostName) => _isoKeySwap.Current.IsEnabledFor(hostName);
 
-    /// <summary>Raised on a background thread when the ISO key swap settings change.</summary>
-    public event Action? IsoKeySwapChanged;
+    /// <summary>Whether the named host gets its vertical scrolling reversed.</summary>
+    public bool ReverseScrollFor(string? hostName) => _reverseScroll.Current.IsEnabledFor(hostName);
+
+    /// <summary>Raised on a background thread when a per-host setting (ISO key swap, reverse scroll) changes.</summary>
+    public event Action? HostSettingsChanged;
 
     /// <summary>
     /// Turns the swap on or off for a host and saves it. The file is shared with other BleHid
     /// processes; this process applies the change at once instead of waiting for the watcher.
     /// </summary>
-    public bool SetIsoKeySwap(string hostName, bool enabled, out string? error)
+    public bool SetIsoKeySwap(string hostName, bool enabled, out string? error) =>
+        SetHostSetting(_isoKeySwap, AppPaths.IsoKeySwapConfig, "ISO key swap", hostName, enabled, out error);
+
+    /// <summary>Turns reverse scrolling on or off for a host and saves it, like <see cref="SetIsoKeySwap"/>.</summary>
+    public bool SetReverseScroll(string hostName, bool enabled, out string? error) =>
+        SetHostSetting(_reverseScroll, AppPaths.ReverseScrollConfig, "reverse scrolling", hostName, enabled, out error);
+
+    private bool SetHostSetting(HostNameSetWatcher watcher, string path, string label, string hostName, bool enabled,
+        out string? error)
     {
-        var updated = IsoKeySwapSettings.Load(AppPaths.IsoKeySwapConfig).With(hostName, enabled);
-        if (!updated.TrySave(AppPaths.IsoKeySwapConfig, out error)) return false;
-        _isoKeySwap.Refresh();
-        Log?.Invoke($"[keys] ISO key swap {(enabled ? "on" : "off")} for {hostName}");
+        var updated = HostNameSet.Load(path).With(hostName, enabled);
+        if (!updated.TrySave(path, out error)) return false;
+        watcher.Refresh();
+        Log?.Invoke($"[host] {label} {(enabled ? "on" : "off")} for {hostName}");
         return true;
     }
 
@@ -670,7 +685,12 @@ public sealed class BleHidPeripheral : IAsyncDisposable
     public Task SendMouseAsync(MouseButtons buttons, int dx, int dy, int wheel)
     {
         _lastMouseReport = HidReports.Mouse(buttons, dx, dy, wheel);
-        return NotifyAsync(_mouseInput, _lastMouseReport);
+        var report = _lastMouseReport;
+        var reverse = _reverseScroll.Current;
+        if (reverse.Hosts.Count == 0 || !ReverseScroll.HasWheel(report))
+            return NotifyAsync(_mouseInput, report);
+        return NotifyAsync(_mouseInput, report,
+            deviceId => ReverseScroll.ReportFor(reverse, _hostNames.GetValueOrDefault(deviceId), report));
     }
 
     /// <summary>Subscribed hosts, de-duplicated across the keyboard and mouse reports.</summary>
@@ -840,6 +860,7 @@ public sealed class BleHidPeripheral : IAsyncDisposable
     public ValueTask DisposeAsync()
     {
         _isoKeySwap.Dispose();
+        _reverseScroll.Dispose();
         if (_provider is not null)
         {
             _provider.AdvertisementStatusChanged -= OnAdvertisementStatusChanged;

@@ -30,14 +30,20 @@ public partial class CapturePage : Page
     // Checked/Unchecked rather than Click: UI Automation (Narrator, test tools) toggles without
     // raising Click. The binding and the snap-back below raise them too, but those already match
     // the saved state, so only a real change gets saved.
-    private void OnIsoSwapToggled(object sender, RoutedEventArgs e)
+    private void OnIsoSwapToggled(object sender, RoutedEventArgs e) =>
+        ApplyHostToggle(sender, option => option.IsoKeySwap, _service.SetIsoKeySwap);
+
+    private void OnReverseScrollToggled(object sender, RoutedEventArgs e) =>
+        ApplyHostToggle(sender, option => option.ReverseScroll, _service.SetReverseScroll);
+
+    private static void ApplyHostToggle(object sender, Func<TargetOption, bool> saved, Action<TargetOption, bool> save)
     {
         if (sender is not Wpf.Ui.Controls.ToggleSwitch toggle || toggle.DataContext is not TargetOption option) return;
         var wanted = toggle.IsChecked == true;
-        if (wanted == option.IsoKeySwap) return;
-        _service.SetIsoKeySwap(option, wanted);
+        if (wanted == saved(option)) return;
+        save(option, wanted);
         // If the save failed, put back what is actually saved without detaching the one-way binding.
-        toggle.SetCurrentValue(Wpf.Ui.Controls.ToggleSwitch.IsCheckedProperty, option.IsoKeySwap);
+        toggle.SetCurrentValue(Wpf.Ui.Controls.ToggleSwitch.IsCheckedProperty, saved(option));
     }
 
     private async void OnToggleCapture(object sender, RoutedEventArgs e)

@@ -53,6 +53,8 @@ catch (Exception ex)
 Console.WriteLine();
 Console.WriteLine(Loc.T("cli.ready.status", ("status", DisplayText.Advertisement(peripheral.AdvertisementStatus))));
 Console.WriteLine(Loc.T("cli.ready.pair"));
+// Wide enough for the longest command, host <n> reverse-scroll <on|off>.
+const int HelpWidth = 34;
 Console.WriteLine();
 foreach (var (command, key) in new[]
 {
@@ -67,6 +69,7 @@ foreach (var (command, key) in new[]
     ("host", "cli.help.host"),
     ("host <n|next|local|all>", "cli.help.hostSelect"),
     ("host <n> iso-swap <on|off>", "cli.help.isoSwap"),
+    ("host <n> reverse-scroll <on|off>", "cli.help.reverseScroll"),
     ("gesture", "cli.help.gesture"),
     ("gesture <on|off>", "cli.help.gestureToggle"),
     ("status", "cli.help.status"),
@@ -79,11 +82,11 @@ foreach (var (command, key) in new[]
     ("classic <on|off>", "cli.help.classic"),
     ("quit", "cli.help.quit")
 })
-    Console.WriteLine(ConsoleText.Help(command, key, width: 27));
+    Console.WriteLine(ConsoleText.Help(command, key, width: HelpWidth));
 
 Console.WriteLine();
 Console.WriteLine(Loc.T("cli.help.whileCapturing"));
-Console.WriteLine(ConsoleText.Help(Shortcuts.SwitchTarget, "cli.help.switchTarget", width: 27));
+Console.WriteLine(ConsoleText.Help(Shortcuts.SwitchTarget, "cli.help.switchTarget", width: HelpWidth));
 Console.WriteLine();
 Console.WriteLine(Loc.T("cli.help.backgroundTitle"));
 foreach (var (option, key) in new[]
@@ -95,7 +98,7 @@ foreach (var (option, key) in new[]
     ("--toggle-shortcut <keys>", "cli.help.toggleShortcut"),
     ("--lang <code>", "cli.help.lang")
 })
-    Console.WriteLine(ConsoleText.Help(option, key, width: 27));
+    Console.WriteLine(ConsoleText.Help(option, key, width: HelpWidth));
 Console.WriteLine();
 
 while (true)
@@ -229,20 +232,23 @@ while (true)
                 var trimmed = argument.Trim();
                 var hostArgs = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-                if (hostArgs.Length >= 2 && hostArgs[1].Equals("iso-swap", StringComparison.OrdinalIgnoreCase))
+                if (hostArgs.Length >= 2 && hostArgs[1].ToLowerInvariant() is "iso-swap" or "reverse-scroll")
                 {
-                    var swapHosts = peripheral.Hosts();
-                    if (hostArgs.Length != 3 || hostArgs[2] is not ("on" or "off") || !int.TryParse(hostArgs[0], out var swapIndex))
-                        Console.WriteLine("  " + Loc.T("cli.usage.isoSwap"));
-                    else if (swapIndex < 1 || swapIndex > swapHosts.Count)
+                    var isoSwap = hostArgs[1].Equals("iso-swap", StringComparison.OrdinalIgnoreCase);
+                    var settingHosts = peripheral.Hosts();
+                    if (hostArgs.Length != 3 || hostArgs[2] is not ("on" or "off") || !int.TryParse(hostArgs[0], out var settingIndex))
+                        Console.WriteLine("  " + Loc.T(isoSwap ? "cli.usage.isoSwap" : "cli.usage.reverseScroll"));
+                    else if (settingIndex < 1 || settingIndex > settingHosts.Count)
                         Console.WriteLine("  " + Loc.T("cli.host.notFound"));
-                    else if (swapHosts[swapIndex - 1].Name is not { Length: > 0 } swapName)
-                        Console.WriteLine("  " + Loc.T("cli.host.isoSwapNoName"));
-                    else if (!peripheral.SetIsoKeySwap(swapName, hostArgs[2] == "on", out var swapError))
-                        Console.WriteLine("  " + Loc.T("cli.host.isoSwapSaveFailed", ("error", swapError)));
+                    else if (settingHosts[settingIndex - 1].Name is not { Length: > 0 } settingName)
+                        Console.WriteLine("  " + Loc.T("cli.host.settingNoName"));
+                    else if (!(isoSwap
+                                 ? peripheral.SetIsoKeySwap(settingName, hostArgs[2] == "on", out var settingError)
+                                 : peripheral.SetReverseScroll(settingName, hostArgs[2] == "on", out settingError)))
+                        Console.WriteLine("  " + Loc.T("cli.host.settingSaveFailed", ("error", settingError)));
                     else
-                        Console.WriteLine("  " + Loc.T("cli.host.isoSwapState", ("host", swapName),
-                            ("state", Loc.T(hostArgs[2] == "on" ? "common.on" : "common.off"))));
+                        Console.WriteLine("  " + Loc.T(isoSwap ? "cli.host.isoSwapState" : "cli.host.reverseScrollState",
+                            ("host", settingName), ("state", Loc.T(hostArgs[2] == "on" ? "common.on" : "common.off"))));
                     break;
                 }
 
@@ -275,6 +281,7 @@ while (true)
                         ? string.Empty
                         : "   " + (peripheral.LockKeysMeasured(hosts[i].DeviceId) ? locks : Loc.T("cli.host.inferred", ("locks", locks)));
                     if (peripheral.IsoKeySwapFor(hosts[i].Name)) note += "   " + Loc.T("cli.host.isoSwapMarker");
+                    if (peripheral.ReverseScrollFor(hosts[i].Name)) note += "   " + Loc.T("cli.host.reverseScrollMarker");
                     Console.WriteLine($"  {marker} {i + 1}. {hosts[i].Display}{note}");
                 }
                 if (hosts.Count == 0) Console.WriteLine("    " + Loc.T("cli.host.none"));
