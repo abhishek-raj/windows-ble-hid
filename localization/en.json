@@ -27,6 +27,11 @@
   "@app.status.mouseSubscribers": { "description": "Number of connected hosts that currently receive mouse input." },
   "app.status.logs": "Logs",
   "@app.status.logs": { "description": "Heading above technical log messages, which stay in English." },
+  "app.status.copyLog": "Copy",
+  "@app.status.copyLog": { "description": "Button beside the Logs heading. Keep it short." },
+  "app.status.copyLog.tooltip": "Copy the whole log to the clipboard, for example to paste into a bug report.",
+  "app.status.copyLog.done": "Copied",
+  "app.status.copyLog.failed": "Could not copy. Try again.",
 
   "advertisement.created": "Created",
   "@advertisement.created": { "description": "Bluetooth advertising state: prepared but not running yet." },
