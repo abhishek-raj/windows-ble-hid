@@ -27,6 +27,14 @@ public partial class CapturePage : Page
         if (((FrameworkElement)sender).DataContext is TargetOption option) _service.Select(option);
     }
 
+    private void OnIsoSwapClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox box || box.DataContext is not TargetOption option) return;
+        _service.SetIsoKeySwap(option, box.IsChecked == true);
+        // The click replaced the one-way binding's value; put back what was saved.
+        box.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, option.IsoKeySwap);
+    }
+
     private async void OnToggleCapture(object sender, RoutedEventArgs e)
     {
         if (_service.IsCapturing) await _service.StopCaptureAsync();

@@ -145,6 +145,8 @@ public static class HidReports
             ["f9"] = 0x42, ["f10"] = 0x43, ["f11"] = 0x44, ["f12"] = 0x45,
             ["home"] = 0x4A, ["pageup"] = 0x4B, ["delete"] = 0x4C, ["end"] = 0x4D,
             ["pagedown"] = 0x4E, ["right"] = 0x4F, ["left"] = 0x50,
-            ["down"] = 0x51, ["up"] = 0x52
+            ["down"] = 0x51, ["up"] = 0x52,
+            // The ISO key beside left Shift, which ANSI keyboards lack; lets them test ISO layouts.
+            ["iso"] = 0x64
         };
 }

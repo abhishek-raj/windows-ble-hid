@@ -66,6 +66,7 @@ foreach (var (command, key) in new[]
     ("capture <ms>", "cli.help.captureInterval"),
     ("host", "cli.help.host"),
     ("host <n|next|local|all>", "cli.help.hostSelect"),
+    ("host <n> iso-swap <on|off>", "cli.help.isoSwap"),
     ("gesture", "cli.help.gesture"),
     ("gesture <on|off>", "cli.help.gestureToggle"),
     ("status", "cli.help.status"),
@@ -226,6 +227,24 @@ while (true)
             {
                 await peripheral.RefreshHostNamesAsync();
                 var trimmed = argument.Trim();
+                var hostArgs = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+                if (hostArgs.Length >= 2 && hostArgs[1].Equals("iso-swap", StringComparison.OrdinalIgnoreCase))
+                {
+                    var swapHosts = peripheral.Hosts();
+                    if (hostArgs.Length != 3 || hostArgs[2] is not ("on" or "off") || !int.TryParse(hostArgs[0], out var swapIndex))
+                        Console.WriteLine("  " + Loc.T("cli.usage.isoSwap"));
+                    else if (swapIndex < 1 || swapIndex > swapHosts.Count)
+                        Console.WriteLine("  " + Loc.T("cli.host.notFound"));
+                    else if (swapHosts[swapIndex - 1].Name is not { Length: > 0 } swapName)
+                        Console.WriteLine("  " + Loc.T("cli.host.isoSwapNoName"));
+                    else if (!peripheral.SetIsoKeySwap(swapName, hostArgs[2] == "on", out var swapError))
+                        Console.WriteLine("  " + Loc.T("cli.host.isoSwapSaveFailed", ("error", swapError)));
+                    else
+                        Console.WriteLine("  " + Loc.T("cli.host.isoSwapState", ("host", swapName),
+                            ("state", Loc.T(hostArgs[2] == "on" ? "common.on" : "common.off"))));
+                    break;
+                }
 
                 if (trimmed.Equals("next", StringComparison.OrdinalIgnoreCase))
                 {
@@ -255,6 +274,7 @@ while (true)
                     var note = locks is null
                         ? string.Empty
                         : "   " + (peripheral.LockKeysMeasured(hosts[i].DeviceId) ? locks : Loc.T("cli.host.inferred", ("locks", locks)));
+                    if (peripheral.IsoKeySwapFor(hosts[i].Name)) note += "   " + Loc.T("cli.host.isoSwapMarker");
                     Console.WriteLine($"  {marker} {i + 1}. {hosts[i].Display}{note}");
                 }
                 if (hosts.Count == 0) Console.WriteLine("    " + Loc.T("cli.host.none"));

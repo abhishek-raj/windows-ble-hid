@@ -60,6 +60,16 @@
                   <ui:TextBlock Text="{Binding Title}" FontTypography="BodyStrong" />
                   <ui:TextBlock Text="{Binding Detail}" FontTypography="Caption" TextWrapping="Wrap"
                                 Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                  <!-- WPF-UI pads checkboxes 11 px and makes them 32 px tall; undo that so the
+                       box lines up with the text above and the card stays compact. -->
+                  <CheckBox Content="{l:Tr app.capture.isoSwap}" Margin="0,6,0,0"
+                            Padding="0" MinHeight="0" MinWidth="0" FontSize="12"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            ToolTip="{l:Tr app.capture.isoSwap.tooltip}"
+                            AutomationProperties.HelpText="{l:Tr app.capture.isoSwap.tooltip}"
+                            IsChecked="{Binding IsoKeySwap, Mode=OneWay}"
+                            Visibility="{Binding HasHostSettings, Converter={StaticResource BoolToVisibility}}"
+                            Click="OnIsoSwapClicked" />
                 </StackPanel>
               </ui:CardControl.Header>
               <RadioButton GroupName="InputTarget"

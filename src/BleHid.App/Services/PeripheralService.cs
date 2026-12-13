@@ -110,12 +110,14 @@ public sealed class PeripheralService : INotifyPropertyChanged
     {
         if (IsRunning || IsBusy) return;
         IsBusy = true;
+        BleHidPeripheral? peripheral = null;
         try
         {
-            var peripheral = new BleHidPeripheral(RequireEncryption);
+            peripheral = new BleHidPeripheral(RequireEncryption);
             peripheral.Log += Append;
             peripheral.TargetChanged += OnTargetChanged;
             peripheral.CapsLockChanged += OnCapsLockChanged;
+            peripheral.IsoKeySwapChanged += OnIsoKeySwapChanged;
             await Task.Run(peripheral.StartAsync);
             _peripheral = peripheral;
             IsRunning = true;
@@ -131,6 +133,16 @@ public sealed class PeripheralService : INotifyPropertyChanged
             Append($"startup failed: {ex.Message}");
             _peripheral = null;
             IsRunning = false;
+            // The peripheral owns a settings file watcher, so an abandoned one would keep firing.
+            if (peripheral is not null)
+            {
+                peripheral.TargetChanged -= OnTargetChanged;
+                peripheral.CapsLockChanged -= OnCapsLockChanged;
+                peripheral.IsoKeySwapChanged -= OnIsoKeySwapChanged;
+                try { await peripheral.DisposeAsync(); }
+                catch (Exception disposeEx) { Append($"cleanup after failed start: {disposeEx.Message}"); }
+                peripheral.Log -= Append;
+            }
         }
         finally
         {
@@ -150,6 +162,7 @@ public sealed class PeripheralService : INotifyPropertyChanged
             if (_peripheral is not null)
             {
                 _peripheral.TargetChanged -= OnTargetChanged;
+                _peripheral.IsoKeySwapChanged -= OnIsoKeySwapChanged;
                 await _peripheral.DisposeAsync();
             }
             _peripheral = null;
@@ -264,6 +277,29 @@ public sealed class PeripheralService : INotifyPropertyChanged
         SyncSelection();
     }
 
+    public void SetIsoKeySwap(TargetOption option, bool enabled)
+    {
+        if (_peripheral is null || option.HostName is not { Length: > 0 } name) return;
+        if (!_peripheral.SetIsoKeySwap(name, enabled, out var error))
+            Append($"[keys] could not save the ISO key swap: {error}");
+        // Reflect what was actually saved, not what was clicked.
+        option.IsoKeySwap = _peripheral.IsoKeySwapFor(name);
+    }
+
+    // The CLI or a hand edit can change the setting while the window is open.
+    private void OnIsoKeySwapChanged()
+    {
+        if (!_dispatcher.CheckAccess())
+        {
+            _dispatcher.BeginInvoke(OnIsoKeySwapChanged);
+            return;
+        }
+
+        if (_peripheral is null) return;
+        foreach (var option in Targets)
+            if (option.Kind == TargetKind.Host) option.IsoKeySwap = _peripheral.IsoKeySwapFor(option.HostName);
+    }
+
     private int IndexOf(string? deviceId)
     {
         if (_peripheral is null || deviceId is null) return -1;
@@ -291,7 +327,9 @@ public sealed class PeripheralService : INotifyPropertyChanged
                 Title = hosts[i].Name is { Length: > 0 } name ? name : hosts[i].Address,
                 Detail = hosts[i].Address,
                 Kind = TargetKind.Host,
-                DeviceId = hosts[i].DeviceId
+                DeviceId = hosts[i].DeviceId,
+                HostName = hosts[i].Name,
+                IsoKeySwap = _peripheral.IsoKeySwapFor(hosts[i].Name)
             });
         }
 

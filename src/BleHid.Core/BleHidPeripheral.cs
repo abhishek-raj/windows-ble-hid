@@ -32,6 +32,9 @@ public sealed class BleHidPeripheral : IAsyncDisposable
     private readonly SemaphoreSlim _connectionParameterGate = new(1, 1);
     private readonly PointerPacingOverrides _pointerPacing =
         PointerPacingOverrides.Load(AppPaths.InRoot("pointer-pacing.json"));
+    // Watched rather than loaded once, so the app, the CLI and a hand edit all reach a running
+    // peripheral, including background mode in another process.
+    private readonly IsoKeySwapWatcher _isoKeySwap = new(AppPaths.IsoKeySwapConfig);
     private int _pacingWarningLogged;
     private string? _selectedHostId;
     private bool _localOnly;
@@ -112,10 +115,17 @@ public sealed class BleHidPeripheral : IAsyncDisposable
     public event Action? CapsLockChanged;
 
     /// <summary>HOGP mandates encryption, but hosts differ in how they bond with a Windows peripheral.</summary>
-    public BleHidPeripheral(bool requireEncryption = true) =>
+    public BleHidPeripheral(bool requireEncryption = true)
+    {
         _protection = requireEncryption
             ? GattProtectionLevel.EncryptionRequired
             : GattProtectionLevel.Plain;
+        _isoKeySwap.Changed += settings =>
+        {
+            if (settings.Warning is { } warning) Log?.Invoke($"[keys] {warning}");
+            IsoKeySwapChanged?.Invoke();
+        };
+    }
 
     private void Record(string step, string detail, bool ok)
     {
@@ -497,7 +507,35 @@ public sealed class BleHidPeripheral : IAsyncDisposable
         if (pressed != LockKeys.None) NoteLockKeysForwarded(pressed);
         if (ReportHasNumpadKey(report)) NoteNumpadUsed();
         _lastKeyboardReport = report;
-        return NotifyAsync(_keyboardInput, report);
+        return NotifyKeyboardAsync(report);
+    }
+
+    private Task NotifyKeyboardAsync(byte[] report)
+    {
+        var swap = _isoKeySwap.Current;
+        if (swap.Hosts.Count == 0 || !IsoKeySwapSettings.ContainsSwappedKey(report))
+            return NotifyAsync(_keyboardInput, report);
+        return NotifyAsync(_keyboardInput, report,
+            deviceId => swap.ReportFor(_hostNames.GetValueOrDefault(deviceId), report));
+    }
+
+    /// <summary>Whether the named host gets the Apple ISO key swap.</summary>
+    public bool IsoKeySwapFor(string? hostName) => _isoKeySwap.Current.IsEnabledFor(hostName);
+
+    /// <summary>Raised on a background thread when the ISO key swap settings change.</summary>
+    public event Action? IsoKeySwapChanged;
+
+    /// <summary>
+    /// Turns the swap on or off for a host and saves it. The file is shared with other BleHid
+    /// processes; this process applies the change at once instead of waiting for the watcher.
+    /// </summary>
+    public bool SetIsoKeySwap(string hostName, bool enabled, out string? error)
+    {
+        var updated = IsoKeySwapSettings.Load(AppPaths.IsoKeySwapConfig).With(hostName, enabled);
+        if (!updated.TrySave(AppPaths.IsoKeySwapConfig, out error)) return false;
+        _isoKeySwap.Refresh();
+        Log?.Invoke($"[keys] ISO key swap {(enabled ? "on" : "off")} for {hostName}");
+        return true;
     }
 
     /// <summary>
@@ -745,22 +783,40 @@ public sealed class BleHidPeripheral : IAsyncDisposable
         return separator >= 0 && separator < deviceId.Length - 1 ? deviceId[(separator + 1)..] : deviceId;
     }
 
-    private async Task NotifyAsync(GattLocalCharacteristic? characteristic, byte[] payload)
+    /// <param name="payloadFor">
+    /// When set, each host can receive its own version of the report. Every recipient is then
+    /// notified individually, because a broadcast carries one value for all of them.
+    /// </param>
+    private async Task NotifyAsync(GattLocalCharacteristic? characteristic, byte[] payload,
+        Func<string, byte[]>? payloadFor = null)
     {
         if (_localOnly) return;
         if (characteristic is null || characteristic.SubscribedClients.Count == 0) return;
 
         var buffer = CryptographicBuffer.CreateFromByteArray(payload);
         var target = _selectedHostId;
-        if (target is null)
+        if (target is null && payloadFor is null)
         {
             await characteristic.NotifyValueAsync(buffer);
+            return;
+        }
+
+        if (target is null)
+        {
+            foreach (var client in characteristic.SubscribedClients)
+            {
+                var own = payloadFor!(client.Session.DeviceId.Id);
+                await characteristic.NotifyValueAsync(
+                    ReferenceEquals(own, payload) ? buffer : CryptographicBuffer.CreateFromByteArray(own), client);
+            }
             return;
         }
 
         foreach (var client in characteristic.SubscribedClients)
         {
             if (!string.Equals(client.Session.DeviceId.Id, target, StringComparison.OrdinalIgnoreCase)) continue;
+            if (payloadFor?.Invoke(target) is { } own && !ReferenceEquals(own, payload))
+                buffer = CryptographicBuffer.CreateFromByteArray(own);
             await characteristic.NotifyValueAsync(buffer, client);
             return;
         }
@@ -783,6 +839,7 @@ public sealed class BleHidPeripheral : IAsyncDisposable
 
     public ValueTask DisposeAsync()
     {
+        _isoKeySwap.Dispose();
         if (_provider is not null)
         {
             _provider.AdvertisementStatusChanged -= OnAdvertisementStatusChanged;
