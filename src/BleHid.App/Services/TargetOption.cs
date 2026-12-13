@@ -34,6 +34,18 @@ public sealed class TargetOption : INotifyPropertyChanged
         }
     }
 
+    private bool _reverseScroll;
+    public bool ReverseScroll
+    {
+        get => _reverseScroll;
+        set
+        {
+            if (_reverseScroll == value) return;
+            _reverseScroll = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ReverseScroll)));
+        }
+    }
+
     private bool _isSelected;
     public bool IsSelected
     {

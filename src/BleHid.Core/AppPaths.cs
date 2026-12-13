@@ -32,4 +32,7 @@ public static class AppPaths
 
     /// <summary>Hosts that get the Apple ISO key swap.</summary>
     public static string IsoKeySwapConfig => InRoot("iso-key-swap.json");
+
+    /// <summary>Hosts whose vertical scrolling is reversed.</summary>
+    public static string ReverseScrollConfig => InRoot("reverse-scroll.json");
 }

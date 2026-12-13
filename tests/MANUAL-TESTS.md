@@ -130,6 +130,16 @@ key below Esc and `key iso` sends the ISO key.
 - [ ] Forget and re-pair the iPad: the setting still applies, because it is stored by name
 - [ ] US layout on the iPad with the swap off: `` ` `` and `~` stay correct
 
+### Reverse scrolling
+
+- [ ] With reverse scrolling on for an iPhone (Capture page toggle or
+      `host <n> reverse-scroll on`), the wheel scrolls the other way; `scroll 3` in the CLI too
+- [ ] Off again restores the normal direction; the `host` list shows the marker only while on
+- [ ] Broadcast to the iPhone (on) and another host (off): each scrolls its own way
+- [ ] Editing `reverse-scroll.json` by hand reaches a running app and background mode, and the
+      Capture page toggle follows it
+- [ ] Both toggles on the same card work independently and survive a restart
+
 ## 3. Capture mode (CLI)
 
 - [ ] `capture` refuses to arm when no host is subscribed

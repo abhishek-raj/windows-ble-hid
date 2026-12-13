@@ -71,6 +71,17 @@
                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                   Text="{l:Tr app.capture.isoSwap}" />
                   </StackPanel>
+                  <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
+                              ToolTip="{l:Tr app.capture.reverseScroll.tooltip}"
+                              Visibility="{Binding HasHostSettings, Converter={StaticResource BoolToVisibility}}">
+                    <ui:ToggleSwitch IsChecked="{Binding ReverseScroll, Mode=OneWay}"
+                                     AutomationProperties.Name="{l:Tr app.capture.reverseScroll}"
+                                     AutomationProperties.HelpText="{l:Tr app.capture.reverseScroll.tooltip}"
+                                     Checked="OnReverseScrollToggled" Unchecked="OnReverseScrollToggled" />
+                    <ui:TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontTypography="Caption"
+                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                  Text="{l:Tr app.capture.reverseScroll}" />
+                  </StackPanel>
                 </StackPanel>
               </ui:CardControl.Header>
               <RadioButton GroupName="InputTarget"

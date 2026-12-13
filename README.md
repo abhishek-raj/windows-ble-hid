@@ -307,6 +307,7 @@ notification-area menu, or type `quit` in the CLI, before rebuilding to avoid `M
 | `host` | List subscribed hosts and the current target |
 | `host <n\|next\|local\|all>` | Choose the target |
 | `host <n> iso-swap <on\|off>` | Swap `^` and `<` for an Apple device with a European layout ([details](#apple-devices-swap-two-keys-on-european-layouts)) |
+| `host <n> reverse-scroll <on\|off>` | Reverse the scroll direction on a device ([details](#reverse-scrolling)) |
 | `gesture` | Show whether shake-to-switch is on |
 | `gesture <on\|off>` | Toggle shake-to-switch; applies to a running session |
 | `status` | Advertisement state, subscriber counts, current target, lock keys |
@@ -391,6 +392,24 @@ and background mode pick up a change immediately:
 Starting again recreates the GATT provider, exactly like **Stop** and **Start**. macOS
 reconnects by itself and iPhone is untested, but Android usually needs **Connect** in its
 Bluetooth settings and a Windows host may need re-pairing. See [Known issues](#known-issues).
+
+### Reverse scrolling
+
+Each device decides which way the wheel scrolls. Macs and iPads call it natural scrolling and
+have a setting for it, but iPhone has none. To scroll the other way on a device, turn on
+reverse scrolling for it:
+
+- **Desktop app:** turn on **Reverse scrolling** under the device on the **Capture** page.
+- **CLI:** `host <n> reverse-scroll on` (`off` to undo); `host` lists devices with it turned on.
+- **Config file:** `%LOCALAPPDATA%\BleHid\reverse-scroll.json`, listing device names:
+
+  ```json
+  { "Hosts": ["Ana's iPhone"] }
+  ```
+
+Like the [ISO key swap](#apple-devices-swap-two-keys-on-european-layouts), it is stored by
+device name and applies to a running session at once. Only vertical scrolling is reversed;
+BleHid does not send horizontal scrolling.
 
 ### Lock key state
 
