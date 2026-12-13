@@ -654,6 +654,12 @@ The fix is to re-install both hooks on every foreground change (`SetWinEventHook
 switch windows. Verified against Windows App: `Ctrl`+`D`+`C` switches correctly with the
 remote session focused.
 
+A full-screen Windows App session can install its own hook a moment *after* it gains focus,
+so a single re-install only sometimes won: the mouse moved to the device, but the keyboard
+stayed in the remote session. The hooks are therefore installed again 250 ms and 1 s after
+each focus change, and whenever input switches to a host. Verified by switching into a
+full-screen session with Task View and then to a device repeatedly.
+
 Two cases this does *not* solve:
 
 - **Elevation.** If the grabbing app runs at a higher integrity level than this one, its

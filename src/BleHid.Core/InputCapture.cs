@@ -30,6 +30,9 @@ public sealed class InputCapture : IDisposable
     private const int WM_RBUTTONDOWN = 0x0204, WM_RBUTTONUP = 0x0205;
     private const int WM_MBUTTONDOWN = 0x0207, WM_MBUTTONUP = 0x0208;
     private const int WM_MOUSEWHEEL = 0x020A;
+    private const uint WM_APP_REARM = 0x8001; // WM_APP + 1
+    // After a focus change, on top of the immediate re-arm.
+    private static readonly uint[] FollowUpRearmDelaysMs = [250, 750];
 
     private readonly HashSet<byte> _pressedUsages = [];
     private readonly HashSet<int> _pressedVirtualKeys = [];
@@ -37,6 +40,9 @@ public sealed class InputCapture : IDisposable
     private LowLevelProc? _keyboardProc;
     private LowLevelProc? _mouseProc;
     private WinEventProc? _winEventProc;
+    private TimerProc? _rearmTimerProc;
+    private UIntPtr _rearmTimer;
+    private int _followUpRearms;
     private IntPtr _keyboardHook, _mouseHook, _winEventHook;
     private Thread? _thread;
     private uint _threadId;
@@ -80,6 +86,10 @@ public sealed class InputCapture : IDisposable
         if (_passThrough == value) return;
         _passThrough = value;
         if (!value && _running) SetCursorPos(_centerX, _centerY);
+        // Redirecting is when a grabbing app in front of us would keep the keyboard, so take the
+        // head of the hook chain again. Hooks belong to the hook thread, so ask it to do it.
+        if (!value && _running && _threadId != 0)
+            PostThreadMessage(_threadId, WM_APP_REARM, IntPtr.Zero, IntPtr.Zero);
         // A target change invalidates gesture state: the shake that caused it is usually still
         // being performed, and local deltas need a fresh reference point either way.
         _gesture?.Reset();
@@ -184,10 +194,18 @@ public sealed class InputCapture : IDisposable
         _winEventProc = ForegroundChanged;
         _winEventHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero,
             _winEventProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        _rearmTimerProc = FollowUpRearm;
 
         int result;
         while ((result = GetMessage(out var message, IntPtr.Zero, 0, 0)) > 0)
         {
+            // Thread messages have no window to dispatch to.
+            if (message.hwnd == IntPtr.Zero && message.message == WM_APP_REARM)
+            {
+                if (_running) Rearm("switching to a host");
+                continue;
+            }
+
             TranslateMessage(ref message);
             DispatchMessage(ref message);
         }
@@ -195,6 +213,8 @@ public sealed class InputCapture : IDisposable
         if (Verbose)
             Log?.Invoke($"  [hook] message loop exited ({result}), keyboard events={_keyboardEvents}, mouse events={_mouseEvents}, rearms={_rearms}");
 
+        if (_rearmTimer != UIntPtr.Zero) KillTimer(IntPtr.Zero, _rearmTimer);
+        _rearmTimer = UIntPtr.Zero;
         if (_winEventHook != IntPtr.Zero) UnhookWinEvent(_winEventHook);
         if (_keyboardHook != IntPtr.Zero) UnhookWindowsHookEx(_keyboardHook);
         if (_mouseHook != IntPtr.Zero) UnhookWindowsHookEx(_mouseHook);
@@ -275,6 +295,34 @@ public sealed class InputCapture : IDisposable
     {
         if (!_running || idObject != 0 /* OBJID_WINDOW */) return;
 
+        Rearm("focus change");
+        // Apps that grab the keyboard (Windows App / mstsc full screen) can install their hook a
+        // moment after they gain focus, which puts them back in front of ours. Re-installing
+        // again shortly afterwards wins that race; a single immediate re-arm only sometimes did.
+        _followUpRearms = 0;
+        StartFollowUpTimer();
+    }
+
+    private void StartFollowUpTimer()
+    {
+        if (_rearmTimer != UIntPtr.Zero) KillTimer(IntPtr.Zero, _rearmTimer);
+        var delay = FollowUpRearmDelaysMs[_followUpRearms];
+        _rearmTimer = SetTimer(IntPtr.Zero, UIntPtr.Zero, delay, _rearmTimerProc!);
+    }
+
+    private void FollowUpRearm(IntPtr hwnd, uint message, UIntPtr id, uint time)
+    {
+        KillTimer(IntPtr.Zero, _rearmTimer);
+        _rearmTimer = UIntPtr.Zero;
+        if (!_running) return;
+
+        Rearm("follow-up after focus change");
+        if (++_followUpRearms < FollowUpRearmDelaysMs.Length) StartFollowUpTimer();
+    }
+
+    /// <summary>Re-installs both hooks so this process is at the head of the hook chains.</summary>
+    private void Rearm(string reason)
+    {
         var module = GetModuleHandle(null);
         if (_keyboardHook != IntPtr.Zero) UnhookWindowsHookEx(_keyboardHook);
         _keyboardHook = SetWindowsHookEx(WH_KEYBOARD_LL, _keyboardProc!, module, 0);
@@ -283,7 +331,7 @@ public sealed class InputCapture : IDisposable
         _rearms++;
 
         if (Verbose)
-            Log?.Invoke($"  [hook] re-armed after focus change (keyboard=0x{_keyboardHook:x}, mouse=0x{_mouseHook:x}, rearms={_rearms})");
+            Log?.Invoke($"  [hook] re-armed: {reason} (keyboard=0x{_keyboardHook:x}, mouse=0x{_mouseHook:x}, rearms={_rearms})");
     }
 
     private IntPtr KeyboardHookProc(int code, IntPtr wParam, IntPtr lParam)
@@ -579,6 +627,14 @@ public sealed class InputCapture : IDisposable
     private delegate IntPtr LowLevelProc(int code, IntPtr wParam, IntPtr lParam);
 
     private delegate void WinEventProc(IntPtr hWinEventHook, uint eventType, IntPtr hwnd, int idObject, int idChild, uint dwEventThread, uint dwmsEventTime);
+
+    private delegate void TimerProc(IntPtr hwnd, uint message, UIntPtr idEvent, uint time);
+
+    [DllImport("user32.dll")]
+    private static extern UIntPtr SetTimer(IntPtr hWnd, UIntPtr nIDEvent, uint uElapse, TimerProc lpTimerFunc);
+
+    [DllImport("user32.dll")]
+    private static extern bool KillTimer(IntPtr hWnd, UIntPtr uIDEvent);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT { public int x; public int y; }
