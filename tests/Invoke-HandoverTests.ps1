@@ -89,6 +89,35 @@ Assert-That 'Peripheral mutex is held while background mode runs' ($held -and -n
     "background=$held, acquired=$owned"
 $mutex.Dispose()
 
+# 5a. The interactive console must not start a second peripheral beside it. Empty stdin makes a
+#     console that wrongly started quit at the prompt instead of hanging the script.
+$ErrorActionPreference = 'Continue'  # Windows PowerShell turns redirected stderr into an error.
+$consoleOutput = '' | & dotnet run --project $cli --no-build 2>&1 | Out-String
+$consoleExit = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+Assert-That 'Console refuses to start while background mode runs' `
+    ($consoleExit -eq 1 -and $consoleOutput -notmatch 'Advertisement status') "exit=$consoleExit"
+
+# 5b. --diagnose still runs, but says why its advertisement may abort.
+& dotnet run --project $cli --no-build -- --diagnose | Out-Null
+$diagnosis = Get-Content (Join-Path $env:LOCALAPPDATA 'BleHid\logs\diagnostics.txt') -Raw -ErrorAction SilentlyContinue
+Assert-That '--diagnose notes another running instance' ($diagnosis -match 'another BleHid') ''
+
+# 5c. A console holds the radio too, and --stop ends it.
+Stop-All
+Start-Detached $cli ''
+$consoleStarted = Test-Running 'BleHid.Cli'
+$owned = $false
+$mutex = New-Object System.Threading.Mutex($true, 'Local\BleHid.Peripheral', [ref]$owned)
+$mutex.Dispose()
+Invoke-Stop
+# Teardown can take a few seconds, so wait for the exit rather than sampling once.
+for ($i = 0; $i -lt 20 -and (Test-Running 'BleHid.Cli'); $i++) { Start-Sleep -Milliseconds 500 }
+$consoleLeft = Test-Running 'BleHid.Cli'
+Assert-That 'Console holds the mutex and exits on --stop' `
+    ($consoleStarted -and -not $owned -and -not $consoleLeft) `
+    "started=$consoleStarted, acquired=$owned, stillRunning=$consoleLeft"
+
 Stop-All
 
 Write-Host "`nDiagnostics" -ForegroundColor Cyan

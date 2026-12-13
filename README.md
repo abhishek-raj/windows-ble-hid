@@ -88,8 +88,9 @@ The binaries are **unsigned**, so SmartScreen will warn on first launch
 
 ### Command line
 
-Run only one front end at a time. Before starting the CLI, choose **Exit** from the desktop
-app's notification-area menu; closing its window may only hide it.
+Run only one front end at a time; the CLI refuses to start while the desktop app is running.
+Before starting the CLI, choose **Exit** from the desktop app's notification-area menu;
+closing its window may only hide it.
 
 1. Extract the CLI archive and run `BleHid.Cli.exe`. It publishes the GATT services and
   starts advertising immediately.
@@ -236,7 +237,8 @@ If the selected host disconnects, capture automatically returns input to this PC
 of continuing to swallow it. Reconnecting the host does not retarget it automatically;
 use `Ctrl` + `Alt` + `CapsLock` (or `Ctrl` + `D` + `C`) when you are ready to switch back.
 
-Only one instance runs at a time; a second `--background` is refused. Output goes to
+Only one BleHid runs at a time: a second `--background` is refused, and so is the interactive
+console while the desktop app or background mode is running. Output goes to
 `%LOCALAPPDATA%\BleHid\logs\blehid.log`.
 
 ### Pointer pacing overrides
@@ -262,7 +264,8 @@ interval is the greatest of the negotiated interval, the app or CLI minimum, the
 and the host override. Higher values reduce controller queueing but can make motion choppier.
 
 The interactive console cannot run at the same time — both would try to publish the same
-GATT service. Run `--stop` first when you need the diagnostics.
+GATT service, so it refuses to start. Run `--stop` first when you need the diagnostics.
+`--stop` also ends a running console, and the desktop app offers to take over from one.
 
 ---
 
