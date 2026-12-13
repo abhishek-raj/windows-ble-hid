@@ -446,7 +446,7 @@ them for every Apple device.
 
 If those two keys type each other's characters on a device, turn on the swap for that device:
 
-- **Desktop app:** tick **Swap ^ and < keys (Apple)** under the device on the **Capture** page.
+- **Desktop app:** turn on **Swap ^ and < keys (Apple)** under the device on the **Capture** page.
 - **CLI:** `host <n> iso-swap on` (`off` to undo); `host` lists devices with the swap turned on.
 - **Config file:** `%LOCALAPPDATA%\BleHid\iso-key-swap.json`, listing device names:
 

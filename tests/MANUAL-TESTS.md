@@ -119,14 +119,14 @@ key and the ISO key, with Keyboard Type set to ANSI or to ISO (measured 2026-12-
 correct German result is `â°<`. A US keyboard has no ISO key; in the CLI, `type` sends the
 key below Esc and `key iso` sends the ISO key.
 
-- [ ] With the swap on for that iPad (Capture page checkbox or `host <n> iso-swap on`), the
+- [ ] With the swap on for that iPad (Capture page toggle or `host <n> iso-swap on`), the
       same keys type `â°<`
 - [ ] Turning it off again restores the swapped behaviour; the `host` list shows the marker
       only while it is on
 - [ ] Broadcast to the iPad (swap on) and another host (swap off): each types its own correct
       characters
 - [ ] Editing `iso-key-swap.json` by hand reaches a running app and background mode, and the
-      Capture page checkbox follows it
+      Capture page toggle follows it
 - [ ] Forget and re-pair the iPad: the setting still applies, because it is stored by name
 - [ ] US layout on the iPad with the swap off: `` ` `` and `~` stay correct
 

@@ -27,12 +27,17 @@ public partial class CapturePage : Page
         if (((FrameworkElement)sender).DataContext is TargetOption option) _service.Select(option);
     }
 
-    private void OnIsoSwapClicked(object sender, RoutedEventArgs e)
+    // Checked/Unchecked rather than Click: UI Automation (Narrator, test tools) toggles without
+    // raising Click. The binding and the snap-back below raise them too, but those already match
+    // the saved state, so only a real change gets saved.
+    private void OnIsoSwapToggled(object sender, RoutedEventArgs e)
     {
-        if (sender is not CheckBox box || box.DataContext is not TargetOption option) return;
-        _service.SetIsoKeySwap(option, box.IsChecked == true);
-        // The click replaced the one-way binding's value; put back what was saved.
-        box.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, option.IsoKeySwap);
+        if (sender is not Wpf.Ui.Controls.ToggleSwitch toggle || toggle.DataContext is not TargetOption option) return;
+        var wanted = toggle.IsChecked == true;
+        if (wanted == option.IsoKeySwap) return;
+        _service.SetIsoKeySwap(option, wanted);
+        // If the save failed, put back what is actually saved without detaching the one-way binding.
+        toggle.SetCurrentValue(Wpf.Ui.Controls.ToggleSwitch.IsCheckedProperty, option.IsoKeySwap);
     }
 
     private async void OnToggleCapture(object sender, RoutedEventArgs e)
