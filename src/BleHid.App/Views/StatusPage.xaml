@@ -82,7 +82,19 @@
         </ui:CardControl>
       </Grid>
 
-      <ui:TextBlock Text="{l:Tr app.status.logs}" FontTypography="Subtitle" Margin="0,0,0,8" />
+      <Grid Margin="0,0,0,8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <ui:TextBlock Text="{l:Tr app.status.logs}" FontTypography="Subtitle" VerticalAlignment="Center" />
+        <ui:TextBlock x:Name="CopyLogFeedback" Grid.Column="1" Margin="0,0,12,0" VerticalAlignment="Center"
+                      FontTypography="Caption" Visibility="Collapsed"
+                      Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        <ui:Button Grid.Column="2" Icon="{ui:SymbolIcon Copy24}" Content="{l:Tr app.status.copyLog}"
+                   ToolTip="{l:Tr app.status.copyLog.tooltip}" Click="OnCopyLog" />
+      </Grid>
       <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
               BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
               BorderThickness="1" CornerRadius="8" Height="220">

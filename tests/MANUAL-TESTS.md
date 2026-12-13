@@ -243,6 +243,9 @@ Treat every line here as unproven.
 
 ## 10. Logs
 
+- [ ] Status page **Copy** puts the whole log on the clipboard (timestamps included) and shows
+      "Copied" for about two seconds
+- [ ] While another app holds the clipboard open, **Copy** shows "Could not copy" instead of crashing
 - [ ] All three files land in `%LOCALAPPDATA%\BleHid\logs\`
 - [ ] A UI crash is written to `blehid-app.log`
 - [ ] `--diagnose` output is complete enough to triage a stranger's bug report

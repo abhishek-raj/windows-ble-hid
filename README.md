@@ -156,6 +156,7 @@ Chinese translation builds on [@Vierblatt](https://github.com/Vierblatt)'s work;
 - **Android companion:** follows the phone's language.
 
 Logs and diagnostic reports stay in English, so maintainers can read them in bug reports.
+In the desktop app, **Copy** beside the log on the **Status** page copies the whole log.
 
 The display language only changes BleHid's own text. It does not change which characters
 your keystrokes produce on a host; for that, see [Keyboard layouts](#keyboard-layouts-german-french-uk-us).
