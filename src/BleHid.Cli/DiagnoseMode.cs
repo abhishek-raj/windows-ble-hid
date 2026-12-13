@@ -31,6 +31,13 @@ internal static class DiagnoseMode
         }
 
         Emit(new string('-', 60));
+        // A second publisher makes the advertisement abort, which would look like a radio problem.
+        if (Mutex.TryOpenExisting(SingleInstance.MutexName, out var other))
+        {
+            other.Dispose();
+            Emit("Note: another BleHid (desktop app, --background or console) is running. Its");
+            Emit("advertisement competes with this one; run --stop first for accurate results.");
+        }
         Emit("Starting peripheral...");
 
         var peripheral = new BleHidPeripheral(requireEncryption);

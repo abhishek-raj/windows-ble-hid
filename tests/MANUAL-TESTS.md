@@ -233,7 +233,10 @@ Set one first, e.g. `Ctrl+Shift+F12`, on the Settings page or with `--toggle-sho
 - [ ] With background mode running, launching the app shows the takeover prompt
 - [ ] Choosing **Yes** stops background mode and the app takes the radio
 - [ ] Choosing **No** leaves background mode running and the app does not start
-- [ ] The prompt wording names both the tray app and the CLI service
+- [ ] The prompt wording names the tray app, the CLI service and the console
+- [ ] With the interactive console running, launching the app shows the same prompt; **Yes** ends
+      the console with "Stopped: another BleHid asked to take over Bluetooth."
+- [ ] Starting the console while the app runs prints the "already running" message and exits
 
 ## 8. Reconnect
 

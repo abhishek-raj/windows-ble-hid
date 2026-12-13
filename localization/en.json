@@ -126,7 +126,7 @@
   "app.tray.started": "BLE HID started. {shortcut} stops it again.",
   "app.tray.startFailed": "BLE HID could not start. Open it to see the log.",
 
-  "app.dialog.alreadyRunning": "BLE HID is already running, either in the notification area or as the command line background service.\n\nStop it and continue?",
+  "app.dialog.alreadyRunning": "BLE HID is already running, in the notification area, as the command line background service or in a command line console.\n\nStop it and continue?",
   "@app.dialog.alreadyRunning": { "description": "\\n starts a new line; keep it." },
   "app.dialog.tooOldToStop": "The running instance is too old to accept a stop request. Exit it manually.",
   "app.dialog.didNotStop": "The running instance did not stop in time.",
@@ -155,6 +155,9 @@
   "cli.starting": "Starting BLE HID peripheral...",
   "cli.startupFailed": "Startup failed: {message}",
   "@cli.startupFailed": { "description": "{message} is a technical error in English." },
+  "cli.alreadyRunning": "BleHid is already running: the desktop app, background mode or another console. Only one can use Bluetooth at a time. Close it or run BleHid.Cli --stop, then try again.",
+  "@cli.alreadyRunning": { "description": "Keep BleHid.Cli --stop as is; it is a command." },
+  "cli.stoppedByRequest": "Stopped: another BleHid asked to take over Bluetooth.",
   "cli.ready.status": "Advertisement status: {status}",
   "@cli.ready.status": { "description": "{status} is one of the advertisement texts, e.g. Started." },
   "cli.ready.pair": "Pair from your phone's Bluetooth settings, then use the commands below.",
