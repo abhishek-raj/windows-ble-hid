@@ -41,9 +41,16 @@ public partial class CapturePage : Page
         if (sender is not Wpf.Ui.Controls.ToggleSwitch toggle || toggle.DataContext is not TargetOption option) return;
         var wanted = toggle.IsChecked == true;
         if (wanted == saved(option)) return;
-        save(option, wanted);
-        // If the save failed, put back what is actually saved without detaching the one-way binding.
-        toggle.SetCurrentValue(Wpf.Ui.Controls.ToggleSwitch.IsCheckedProperty, saved(option));
+        try
+        {
+            save(option, wanted);
+        }
+        finally
+        {
+            // Whether the save failed or threw, show what is actually saved, without detaching
+            // the one-way binding.
+            toggle.SetCurrentValue(Wpf.Ui.Controls.ToggleSwitch.IsCheckedProperty, saved(option));
+        }
     }
 
     private async void OnToggleCapture(object sender, RoutedEventArgs e)

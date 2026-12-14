@@ -71,24 +71,35 @@ public sealed class HostSelection
         {
             var directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-            var hosts = new JsonArray();
-            foreach (var entry in _entries.OrderBy(entry => entry.Name ?? entry.Address, StringComparer.OrdinalIgnoreCase))
+
+            // Written directly: JsonNode.ToJsonString with custom options throws in .NET 8 for a
+            // plain string added to a JsonArray, because those options have no type resolver.
+            using var buffer = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions
+                   {
+                       Indented = true,
+                       // Host names are edited by hand and may contain apostrophes or accents.
+                       Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+                   }))
             {
-                if (entry.Address is null)
+                writer.WriteStartObject();
+                writer.WriteStartArray("Hosts");
+                foreach (var entry in _entries.OrderBy(entry => entry.Name ?? entry.Address, StringComparer.OrdinalIgnoreCase))
                 {
-                    hosts.Add(entry.Name);
-                    continue;
+                    if (entry.Address is null)
+                    {
+                        writer.WriteStringValue(entry.Name);
+                        continue;
+                    }
+                    writer.WriteStartObject();
+                    writer.WriteString("Address", entry.Address);
+                    if (entry.Name is not null) writer.WriteString("Name", entry.Name);
+                    writer.WriteEndObject();
                 }
-                var item = new JsonObject { ["Address"] = entry.Address };
-                if (entry.Name is not null) item["Name"] = entry.Name;
-                hosts.Add(item);
+                writer.WriteEndArray();
+                writer.WriteEndObject();
             }
-            File.WriteAllText(path, new JsonObject { ["Hosts"] = hosts }.ToJsonString(new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                // Host names are edited by hand and may contain apostrophes or accents.
-                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-            }));
+            File.WriteAllBytes(path, buffer.ToArray());
             error = null;
             return true;
         }
