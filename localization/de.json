@@ -152,7 +152,6 @@
   "cli.host.isoSwapState": "ISO-Tastentausch für {host}: {state}",
   "cli.host.reverseScrollMarker": "[Bildlauf umgekehrt]",
   "cli.host.reverseScrollState": "Umgekehrter Bildlauf für {host}: {state}",
-  "cli.host.settingNoName": "der Name dieses Hosts ist noch nicht bekannt; versuchen Sie es gleich noch einmal",
   "cli.host.settingSaveFailed": "Speichern fehlgeschlagen: {error}",
   "cli.gesture.saveFailed": "konnte nicht gespeichert werden: {error}",
   "cli.gesture.state": "Schütteln zum Wechseln: {state}",

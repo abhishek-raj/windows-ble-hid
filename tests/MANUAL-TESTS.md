@@ -127,7 +127,10 @@ key below Esc and `key iso` sends the ISO key.
       characters
 - [ ] Editing `iso-key-swap.json` by hand reaches a running app and background mode, and the
       Capture page toggle follows it
-- [ ] Forget and re-pair the iPad: the setting still applies, because it is stored by name
+- [ ] Forget and re-pair the iPad: the setting still applies, because it is stored by address
+- [ ] With two iPads (both report the name "iPad"), the swap on one leaves the other unswapped
+- [ ] A hand-written name entry (`"Hosts": ["iPad"]`) applies to every iPad; turning one off in
+      the app removes it
 - [ ] US layout on the iPad with the swap off: `` ` `` and `~` stay correct
 
 ### Reverse scrolling

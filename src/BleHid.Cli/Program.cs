@@ -240,15 +240,13 @@ while (true)
                         Console.WriteLine("  " + Loc.T(isoSwap ? "cli.usage.isoSwap" : "cli.usage.reverseScroll"));
                     else if (settingIndex < 1 || settingIndex > settingHosts.Count)
                         Console.WriteLine("  " + Loc.T("cli.host.notFound"));
-                    else if (settingHosts[settingIndex - 1].Name is not { Length: > 0 } settingName)
-                        Console.WriteLine("  " + Loc.T("cli.host.settingNoName"));
                     else if (!(isoSwap
-                                 ? peripheral.SetIsoKeySwap(settingName, hostArgs[2] == "on", out var settingError)
-                                 : peripheral.SetReverseScroll(settingName, hostArgs[2] == "on", out settingError)))
+                                 ? peripheral.SetIsoKeySwap(settingHosts[settingIndex - 1], hostArgs[2] == "on", out var settingError)
+                                 : peripheral.SetReverseScroll(settingHosts[settingIndex - 1], hostArgs[2] == "on", out settingError)))
                         Console.WriteLine("  " + Loc.T("cli.host.settingSaveFailed", ("error", settingError)));
                     else
                         Console.WriteLine("  " + Loc.T(isoSwap ? "cli.host.isoSwapState" : "cli.host.reverseScrollState",
-                            ("host", settingName), ("state", Loc.T(hostArgs[2] == "on" ? "common.on" : "common.off"))));
+                            ("host", settingHosts[settingIndex - 1].Display), ("state", Loc.T(hostArgs[2] == "on" ? "common.on" : "common.off"))));
                     break;
                 }
 
@@ -280,8 +278,8 @@ while (true)
                     var note = locks is null
                         ? string.Empty
                         : "   " + (peripheral.LockKeysMeasured(hosts[i].DeviceId) ? locks : Loc.T("cli.host.inferred", ("locks", locks)));
-                    if (peripheral.IsoKeySwapFor(hosts[i].Name)) note += "   " + Loc.T("cli.host.isoSwapMarker");
-                    if (peripheral.ReverseScrollFor(hosts[i].Name)) note += "   " + Loc.T("cli.host.reverseScrollMarker");
+                    if (peripheral.IsoKeySwapFor(hosts[i])) note += "   " + Loc.T("cli.host.isoSwapMarker");
+                    if (peripheral.ReverseScrollFor(hosts[i])) note += "   " + Loc.T("cli.host.reverseScrollMarker");
                     Console.WriteLine($"  {marker} {i + 1}. {hosts[i].Display}{note}");
                 }
                 if (hosts.Count == 0) Console.WriteLine("    " + Loc.T("cli.host.none"));

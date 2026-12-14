@@ -14,8 +14,8 @@ public static class IsoKeySwap
     public const byte NonUsBackslashUsage = 0x64;
 
     /// <summary>The keyboard report this host should receive: a copy with the two keys exchanged, or the original.</summary>
-    public static byte[] ReportFor(HostNameSet hosts, string? hostName, byte[] report) =>
-        hosts.IsEnabledFor(hostName) ? Swap(report) : report;
+    public static byte[] ReportFor(HostSelection hosts, string? address, string? hostName, byte[] report) =>
+        hosts.IsEnabledFor(address, hostName) ? Swap(report) : report;
 
     /// <summary>Exchanges the two key usages in a keyboard report; modifiers are untouched.</summary>
     internal static byte[] Swap(byte[] report)
