@@ -102,6 +102,28 @@ public sealed class HostSettingsTests
     }
 
     [Fact]
+    public void A_name_written_by_hand_survives_saving_another_host()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"blehid-hosts-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, """{ "Hosts": ["Abhishek's S24 FE"] }""");
+
+            Assert.True(HostSelection.Load(path).With(IPadA, "iPad", true).TrySave(path, out var error), error);
+
+            var saved = File.ReadAllText(path);
+            Assert.Contains("Abhishek's S24 FE", saved);
+            var loaded = HostSelection.Load(path);
+            Assert.True(loaded.IsEnabledFor("7c:fb:66:f6:6c:1b", "Abhishek's S24 FE"));
+            Assert.True(loaded.IsEnabledFor(IPadA, "iPad"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Addresses_in_any_spelling_match_and_unreadable_ones_are_skipped_with_a_warning()
     {
         var hosts = HostSelection.Parse("""
