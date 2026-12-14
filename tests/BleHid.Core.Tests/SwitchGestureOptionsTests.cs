@@ -163,7 +163,7 @@ public sealed class SwitchGestureOptionsTests
         }
         finally
         {
-            File.Delete(path);
+            TestFiles.DeleteWatched(path);
         }
     }
 
@@ -186,7 +186,7 @@ public sealed class SwitchGestureOptionsTests
         }
         finally
         {
-            File.Delete(path);
+            TestFiles.DeleteWatched(path);
         }
     }
 }
