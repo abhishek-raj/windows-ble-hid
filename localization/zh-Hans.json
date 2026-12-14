@@ -151,7 +151,6 @@
   "cli.host.isoSwapState": "{host} 的 ISO 键交换：{state}",
   "cli.host.reverseScrollMarker": "[反向滚动]",
   "cli.host.reverseScrollState": "{host} 的反向滚动：{state}",
-  "cli.host.settingNoName": "尚不知道该主机的名称，请稍后再试",
   "cli.host.settingSaveFailed": "无法保存：{error}",
   "cli.gesture.saveFailed": "无法保存：{error}",
   "cli.gesture.state": "晃动切换：{state}",

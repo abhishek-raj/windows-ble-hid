@@ -401,15 +401,15 @@ reverse scrolling for it:
 
 - **Desktop app:** turn on **Reverse scrolling** under the device on the **Capture** page.
 - **CLI:** `host <n> reverse-scroll on` (`off` to undo); `host` lists devices with it turned on.
-- **Config file:** `%LOCALAPPDATA%\BleHid\reverse-scroll.json`, listing device names:
+- **Config file:** `%LOCALAPPDATA%\BleHid\reverse-scroll.json`:
 
   ```json
-  { "Hosts": ["Ana's iPhone"] }
+  { "Hosts": [ { "Address": "79:4f:ad:95:0b:7c", "Name": "iPhone" } ] }
   ```
 
-Like the [ISO key swap](#apple-devices-swap-two-keys-on-european-layouts), it is stored by
-device name and applies to a running session at once. Only vertical scrolling is reversed;
-BleHid does not send horizontal scrolling.
+It works like the [ISO key swap](#apple-devices-swap-two-keys-on-european-layouts): stored by
+Bluetooth address, a plain name also accepted when editing by hand, and applied to a running
+session at once. Only vertical scrolling is reversed; BleHid does not send horizontal scrolling.
 
 ### Lock key state
 
@@ -468,15 +468,20 @@ If those two keys type each other's characters on a device, turn on the swap for
 
 - **Desktop app:** turn on **Swap ^ and < keys (Apple)** under the device on the **Capture** page.
 - **CLI:** `host <n> iso-swap on` (`off` to undo); `host` lists devices with the swap turned on.
-- **Config file:** `%LOCALAPPDATA%\BleHid\iso-key-swap.json`, listing device names:
+- **Config file:** `%LOCALAPPDATA%\BleHid\iso-key-swap.json`:
 
   ```json
-  { "Hosts": ["Ana's iPad"] }
+  { "Hosts": [ { "Address": "7f:db:87:48:fc:5f", "Name": "iPad" }, "Ana's iPhone" ] }
   ```
 
-The setting is stored by device name, so it survives forgetting and re-pairing, and the file is
-watched, so a change reaches a running session or background mode at once. When input is
-broadcast to several devices, each one gets the keys its own setting asks for.
+The app and CLI save each device's Bluetooth address, with its name only to make the file
+readable. The address tells apart devices with the same name: iPhones and iPads report just
+"iPhone" or "iPad" over Bluetooth, not the name you gave them. It also survives forgetting
+and re-pairing. A plain name, like `"Ana's iPhone"` above, is handy when editing by hand and
+matches every device with that name; turning the setting off for one of them in the app or
+CLI removes that name. The file is watched, so a change reaches a running session or
+background mode at once. When input is broadcast to several devices, each one gets the keys
+its own setting asks for.
 
 #### Behavior change from v0.6.0 and earlier
 

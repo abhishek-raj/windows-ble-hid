@@ -9,8 +9,8 @@ public static class ReverseScroll
     private const int WheelIndex = 5;
 
     /// <summary>The mouse report this host should receive: a copy with the wheel negated, or the original.</summary>
-    public static byte[] ReportFor(HostNameSet hosts, string? hostName, byte[] report) =>
-        hosts.IsEnabledFor(hostName) && HasWheel(report) ? Reverse(report) : report;
+    public static byte[] ReportFor(HostSelection hosts, string? address, string? hostName, byte[] report) =>
+        hosts.IsEnabledFor(address, hostName) && HasWheel(report) ? Reverse(report) : report;
 
     internal static bool HasWheel(byte[] report) => report.Length > WheelIndex && report[WheelIndex] != 0;
 

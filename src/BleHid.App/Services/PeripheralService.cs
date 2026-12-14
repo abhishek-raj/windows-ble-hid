@@ -279,19 +279,19 @@ public sealed class PeripheralService : INotifyPropertyChanged
 
     public void SetIsoKeySwap(TargetOption option, bool enabled)
     {
-        if (_peripheral is null || option.HostName is not { Length: > 0 } name) return;
-        if (!_peripheral.SetIsoKeySwap(name, enabled, out var error))
+        if (_peripheral is null || option.Host is not { } host) return;
+        if (!_peripheral.SetIsoKeySwap(host, enabled, out var error))
             Append($"[host] could not save the ISO key swap: {error}");
         // Reflect what was actually saved, not what was clicked.
-        option.IsoKeySwap = _peripheral.IsoKeySwapFor(name);
+        option.IsoKeySwap = _peripheral.IsoKeySwapFor(host);
     }
 
     public void SetReverseScroll(TargetOption option, bool enabled)
     {
-        if (_peripheral is null || option.HostName is not { Length: > 0 } name) return;
-        if (!_peripheral.SetReverseScroll(name, enabled, out var error))
+        if (_peripheral is null || option.Host is not { } host) return;
+        if (!_peripheral.SetReverseScroll(host, enabled, out var error))
             Append($"[host] could not save reverse scrolling: {error}");
-        option.ReverseScroll = _peripheral.ReverseScrollFor(name);
+        option.ReverseScroll = _peripheral.ReverseScrollFor(host);
     }
 
     // The CLI or a hand edit can change the settings while the window is open.
@@ -306,9 +306,9 @@ public sealed class PeripheralService : INotifyPropertyChanged
         if (_peripheral is null) return;
         foreach (var option in Targets)
         {
-            if (option.Kind != TargetKind.Host) continue;
-            option.IsoKeySwap = _peripheral.IsoKeySwapFor(option.HostName);
-            option.ReverseScroll = _peripheral.ReverseScrollFor(option.HostName);
+            if (option.Host is not { } host) continue;
+            option.IsoKeySwap = _peripheral.IsoKeySwapFor(host);
+            option.ReverseScroll = _peripheral.ReverseScrollFor(host);
         }
     }
 
@@ -340,9 +340,9 @@ public sealed class PeripheralService : INotifyPropertyChanged
                 Detail = hosts[i].Address,
                 Kind = TargetKind.Host,
                 DeviceId = hosts[i].DeviceId,
-                HostName = hosts[i].Name,
-                IsoKeySwap = _peripheral.IsoKeySwapFor(hosts[i].Name),
-                ReverseScroll = _peripheral.ReverseScrollFor(hosts[i].Name)
+                Host = hosts[i],
+                IsoKeySwap = _peripheral.IsoKeySwapFor(hosts[i]),
+                ReverseScroll = _peripheral.ReverseScrollFor(hosts[i])
             });
         }
 

@@ -16,11 +16,10 @@ public sealed class TargetOption : INotifyPropertyChanged
     public TargetKind Kind { get; init; }
     public string? DeviceId { get; init; }
 
-    /// <summary>The host's name as it reports it; per-host settings are keyed by it.</summary>
-    public string? HostName { get; init; }
+    /// <summary>The host behind a <see cref="TargetKind.Host"/> option; per-host settings are saved for it.</summary>
+    public BleHid.Core.HostTarget? Host { get; init; }
 
-    /// <summary>Settings keyed by name need one, so a host is offered them once its name is known.</summary>
-    public bool HasHostSettings => Kind == TargetKind.Host && !string.IsNullOrWhiteSpace(HostName);
+    public bool HasHostSettings => Host is not null;
 
     private bool _isoKeySwap;
     public bool IsoKeySwap
