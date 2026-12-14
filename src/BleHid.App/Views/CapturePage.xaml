@@ -54,40 +54,78 @@
       <ItemsControl ItemsSource="{Binding Targets}">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
-            <ui:CardControl Margin="0,0,0,8">
-              <ui:CardControl.Header>
-                <StackPanel>
-                  <ui:TextBlock Text="{Binding Title}" FontTypography="BodyStrong" />
-                  <ui:TextBlock Text="{Binding Detail}" FontTypography="Caption" TextWrapping="Wrap"
-                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
-                              ToolTip="{l:Tr app.capture.isoSwap.tooltip}"
-                              Visibility="{Binding HasHostSettings, Converter={StaticResource BoolToVisibility}}">
-                    <ui:ToggleSwitch IsChecked="{Binding IsoKeySwap, Mode=OneWay}"
-                                     AutomationProperties.Name="{l:Tr app.capture.isoSwap}"
-                                     AutomationProperties.HelpText="{l:Tr app.capture.isoSwap.tooltip}"
-                                     Checked="OnIsoSwapToggled" Unchecked="OnIsoSwapToggled" />
-                    <ui:TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontTypography="Caption"
-                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                  Text="{l:Tr app.capture.isoSwap}" />
+            <!-- Built from WPF-UI's own card resources, because CardControl pads its content and
+                 the divider has to run edge to edge. Like an expanded setting in Windows Settings,
+                 the selection button sits at the right edge as the header's control, and the
+                 per-device settings below are indented, quieter and on a darker band. -->
+            <Border Margin="0,0,0,8" Background="{DynamicResource CardBackground}"
+                    BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
+                    CornerRadius="{DynamicResource ControlCornerRadius}" SnapsToDevicePixels="True">
+              <Grid>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Margin="14,16,14,16">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <ui:TextBlock Text="{Binding Title}" FontTypography="BodyStrong" />
+                    <ui:TextBlock Text="{Binding Detail}" FontTypography="Caption" TextWrapping="Wrap"
+                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                   </StackPanel>
-                  <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
-                              ToolTip="{l:Tr app.capture.reverseScroll.tooltip}"
-                              Visibility="{Binding HasHostSettings, Converter={StaticResource BoolToVisibility}}">
-                    <ui:ToggleSwitch IsChecked="{Binding ReverseScroll, Mode=OneWay}"
-                                     AutomationProperties.Name="{l:Tr app.capture.reverseScroll}"
-                                     AutomationProperties.HelpText="{l:Tr app.capture.reverseScroll.tooltip}"
-                                     Checked="OnReverseScrollToggled" Unchecked="OnReverseScrollToggled" />
-                    <ui:TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontTypography="Caption"
-                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                  Text="{l:Tr app.capture.reverseScroll}" />
+                  <!-- WPF-UI reserves 120 px for a radio button's label; there is none here. -->
+                  <RadioButton Grid.Column="1" Margin="14,0,0,0" MinWidth="0" Padding="0"
+                               VerticalAlignment="Center" HorizontalAlignment="Right"
+                               GroupName="InputTarget"
+                               AutomationProperties.Name="{Binding Title}"
+                               IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                               Checked="OnTargetChecked" />
+                </Grid>
+
+                <Border Grid.Row="1" Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}"
+                        Visibility="{Binding HasHostSettings, Converter={StaticResource BoolToVisibility}}" />
+
+                <Border Grid.Row="2" CornerRadius="0,0,3,3"
+                        Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                        Visibility="{Binding HasHostSettings, Converter={StaticResource BoolToVisibility}}">
+                  <StackPanel Margin="46,6,14,6">
+                    <Grid ToolTip="{l:Tr app.capture.isoSwap.tooltip}" Background="Transparent">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <ui:TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
+                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                    Text="{l:Tr app.capture.isoSwap}" />
+                      <ui:ToggleSwitch Grid.Column="1" Margin="14,6,0,6"
+                                       IsChecked="{Binding IsoKeySwap, Mode=OneWay}"
+                                       AutomationProperties.Name="{l:Tr app.capture.isoSwap}"
+                                       AutomationProperties.HelpText="{l:Tr app.capture.isoSwap.tooltip}"
+                                       Checked="OnIsoSwapToggled" Unchecked="OnIsoSwapToggled" />
+                    </Grid>
+                    <Grid ToolTip="{l:Tr app.capture.reverseScroll.tooltip}" Background="Transparent">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <ui:TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
+                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                    Text="{l:Tr app.capture.reverseScroll}" />
+                      <ui:ToggleSwitch Grid.Column="1" Margin="14,6,0,6"
+                                       IsChecked="{Binding ReverseScroll, Mode=OneWay}"
+                                       AutomationProperties.Name="{l:Tr app.capture.reverseScroll}"
+                                       AutomationProperties.HelpText="{l:Tr app.capture.reverseScroll.tooltip}"
+                                       Checked="OnReverseScrollToggled" Unchecked="OnReverseScrollToggled" />
+                    </Grid>
                   </StackPanel>
-                </StackPanel>
-              </ui:CardControl.Header>
-              <RadioButton GroupName="InputTarget"
-                           IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                           Checked="OnTargetChecked" />
-            </ui:CardControl>
+                </Border>
+              </Grid>
+            </Border>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
