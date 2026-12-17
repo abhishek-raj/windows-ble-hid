@@ -36,6 +36,7 @@ public sealed class BleHidPeripheral : IAsyncDisposable
     // peripheral, including background mode in another process.
     private readonly HostSelectionWatcher _isoKeySwap = new(AppPaths.IsoKeySwapConfig);
     private readonly HostSelectionWatcher _reverseScroll = new(AppPaths.ReverseScrollConfig);
+    private readonly DeviceOrderWatcher _deviceOrder = new(AppPaths.DeviceOrderConfig);
     private int _pacingWarningLogged;
     private string? _selectedHostId;
     private bool _localOnly;
@@ -123,11 +124,14 @@ public sealed class BleHidPeripheral : IAsyncDisposable
             : GattProtectionLevel.Plain;
         _isoKeySwap.Changed += OnHostSettingsChanged;
         _reverseScroll.Changed += OnHostSettingsChanged;
+        _deviceOrder.Changed += order => OnHostSettingsChanged(order.Warning);
     }
 
-    private void OnHostSettingsChanged(HostSelection settings)
+    private void OnHostSettingsChanged(HostSelection settings) => OnHostSettingsChanged(settings.Warning);
+
+    private void OnHostSettingsChanged(string? warning)
     {
-        if (settings.Warning is { } warning) Log?.Invoke($"[host] {warning}");
+        if (warning is not null) Log?.Invoke($"[host] {warning}");
         HostSettingsChanged?.Invoke();
     }
 
@@ -529,8 +533,43 @@ public sealed class BleHidPeripheral : IAsyncDisposable
     /// <summary>Whether the host gets its vertical scrolling reversed.</summary>
     public bool ReverseScrollFor(HostTarget host) => _reverseScroll.Current.IsEnabledFor(host.Address, host.Name);
 
-    /// <summary>Raised on a background thread when a per-host setting (ISO key swap, reverse scroll) changes.</summary>
+    /// <summary>Raised on a background thread when a per-host setting (ISO key swap, reverse scroll, order) changes.</summary>
     public event Action? HostSettingsChanged;
+
+    /// <summary>Whether the switch hotkeys and shake stop at this host; clicking or <c>host n</c> still selects it.</summary>
+    public bool IsIncludedInSwitching(HostTarget host) => _deviceOrder.Current.IsIncludedInSwitching(host);
+
+    /// <summary>Moves a host within the user's order and saves it, like <see cref="SetIsoKeySwap"/>.</summary>
+    public bool MoveHost(HostTarget host, HostMove move, out string? error) =>
+        SaveDeviceOrder(order => order.Move(Hosts(), host, move), host, $"moved {move.ToString().ToLowerInvariant()}", out error);
+
+    /// <summary>Includes a host in, or leaves it out of, the switch hotkeys and shake, and saves it.</summary>
+    public bool SetIncludedInSwitching(HostTarget host, bool included, out string? error) =>
+        SaveDeviceOrder(order => order.WithSwitching(Hosts(), host, included), host,
+            included ? "included in switching" : "left out of switching", out error);
+
+    private bool SaveDeviceOrder(Func<DeviceOrder, DeviceOrder> change, HostTarget host, string description, out string? error)
+    {
+        if (HostSelection.NormalizeAddress(host.Address) is null)
+        {
+            error = $"no Bluetooth address for {host.Display}";
+            return false;
+        }
+        // Reread so an edit from another process isn't lost; but an unreadable file would come
+        // back empty, and saving that would wipe the whole order.
+        var current = DeviceOrder.Load(AppPaths.DeviceOrderConfig);
+        if (current.Warning is { } warning)
+        {
+            error = warning;
+            return false;
+        }
+        // The change sorts by the watcher's copy, which may not have seen that edit yet.
+        _deviceOrder.Refresh();
+        if (!change(current).TrySave(AppPaths.DeviceOrderConfig, out error)) return false;
+        _deviceOrder.Refresh();
+        Log?.Invoke($"[host] {host.Display} {description}");
+        return true;
+    }
 
     /// <summary>
     /// Turns the swap on or off for a host and saves it. The file is shared with other BleHid
@@ -698,7 +737,7 @@ public sealed class BleHidPeripheral : IAsyncDisposable
             deviceId => ReverseScroll.ReportFor(reverse, ShortAddress(deviceId), _hostNames.GetValueOrDefault(deviceId), report));
     }
 
-    /// <summary>Subscribed hosts, de-duplicated across the keyboard and mouse reports.</summary>
+    /// <summary>Subscribed hosts, de-duplicated across the keyboard and mouse reports, in the user's order.</summary>
     public IReadOnlyList<HostTarget> Hosts()
     {
         var ids = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -706,7 +745,8 @@ public sealed class BleHidPeripheral : IAsyncDisposable
         foreach (var client in _mouseInput?.SubscribedClients ?? []) ids.Add(client.Session.DeviceId.Id);
         ids.RemoveWhere(id => !IsLiveHost(id));
 
-        return ids.Select(id => new HostTarget(id, ShortAddress(id), _hostNames.GetValueOrDefault(id))).ToList();
+        return _deviceOrder.Current.Sort(
+            ids.Select(id => new HostTarget(id, ShortAddress(id), _hostNames.GetValueOrDefault(id))));
     }
 
     private void ReturnLocalIfTargetUnavailable()
@@ -725,35 +765,31 @@ public sealed class BleHidPeripheral : IAsyncDisposable
         Log?.Invoke($"[host] {message} - returning input to this PC");
     }
 
-    /// <summary>Cycles this PC -> host1 -> ... -> hostN -> this PC. Safe to call from any thread.</summary>
+    /// <summary>
+    /// Cycles this PC -> each host included in switching, in the user's order -> this PC. A
+    /// host left out can still be selected directly; from there the cycle moves on to the next
+    /// included host. Safe to call from any thread.
+    /// </summary>
     public string SelectNextHost()
     {
         var hosts = Hosts();
         _warnedMissingHost = false;
 
-        if (hosts.Count == 0) return SelectLocal();
-
         // Broadcast is not in the rotation; it is a fallback reached through SelectAllHosts.
-        if (_localOnly)
+        if (!_localOnly && _selectedHostId is null) return SelectLocal();
+
+        var next = DeviceOrder.NextInCycle(hosts, _localOnly ? null : _selectedHostId, IsIncludedInSwitching);
+        if (next >= 0)
         {
             _localOnly = false;
-            _selectedHostId = hosts[0].DeviceId;
+            _selectedHostId = hosts[next].DeviceId;
             TargetChanged?.Invoke();
-            return hosts[0].Display;
+            return hosts[next].Display;
         }
 
-        if (_selectedHostId is null) return SelectLocal();
-
-        var index = -1;
-        for (var i = 0; i < hosts.Count; i++)
-            if (string.Equals(hosts[i].DeviceId, _selectedHostId, StringComparison.OrdinalIgnoreCase)) { index = i; break; }
-
-        var next = index + 1;
-        if (next >= hosts.Count) return SelectLocal();
-
-        _selectedHostId = hosts[next].DeviceId;
-        TargetChanged?.Invoke();
-        return hosts[next].Display;
+        if (_localOnly && hosts.Count > 0)
+            Log?.Invoke("[host] every connected host is left out of switching - staying on this PC");
+        return SelectLocal();
     }
 
     public string SelectLocal()
@@ -866,6 +902,7 @@ public sealed class BleHidPeripheral : IAsyncDisposable
     {
         _isoKeySwap.Dispose();
         _reverseScroll.Dispose();
+        _deviceOrder.Dispose();
         if (_provider is not null)
         {
             _provider.AdvertisementStatusChanged -= OnAdvertisementStatusChanged;

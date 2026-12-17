@@ -21,6 +21,22 @@ public sealed class TargetOption : INotifyPropertyChanged
 
     public bool HasHostSettings => Host is not null;
 
+    /// <summary>Whether the Move up and Move down buttons have somewhere to go.</summary>
+    public bool CanMoveUp { get; init; }
+    public bool CanMoveDown { get; init; }
+
+    private bool _includedInSwitching = true;
+    public bool IncludedInSwitching
+    {
+        get => _includedInSwitching;
+        set
+        {
+            if (_includedInSwitching == value) return;
+            _includedInSwitching = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IncludedInSwitching)));
+        }
+    }
+
     private bool _isoKeySwap;
     public bool IsoKeySwap
     {
