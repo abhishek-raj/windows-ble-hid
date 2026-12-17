@@ -35,4 +35,7 @@ public static class AppPaths
 
     /// <summary>Hosts whose vertical scrolling is reversed.</summary>
     public static string ReverseScrollConfig => InRoot("reverse-scroll.json");
+
+    /// <summary>The user's host order, and which hosts the switch hotkeys leave out.</summary>
+    public static string DeviceOrderConfig => InRoot("device-order.json");
 }

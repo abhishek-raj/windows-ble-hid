@@ -143,6 +143,24 @@ key below Esc and `key iso` sends the ISO key.
       Capture page toggle follows it
 - [ ] Both toggles on the same card work independently and survive a restart
 
+### Device order and switching
+
+Needs two or more connected devices.
+
+- [ ] The arrows move a device up and down on the Capture page; the top card's up arrow and
+      the bottom card's down arrow are disabled, and This PC has none
+- [ ] The switch shortcut and shake follow the new order; `host` in the CLI lists the same order
+- [ ] With **Include when switching** off, the shortcut and shake skip that device, but clicking
+      its card still selects it, and the next switch moves on to the following device
+- [ ] With every device left out, the shortcut stays on This PC and the log says why
+- [ ] `host <n> move up|down|first|last` and `host <n> switching on|off` match the app; the
+      list after a move shows the new numbers, and `[not in switching]` marks skipped devices
+- [ ] Disconnect a device in the middle, reorder the others, reconnect it: it comes back in
+      its old place
+- [ ] Editing `device-order.json` by hand reaches a running app and background mode; an
+      unreadable file is reported in the log and the app refuses to overwrite it
+- [ ] Narrator reads the arrows as "Move &lt;device&gt; up/down"
+
 ## 3. Capture mode (CLI)
 
 - [ ] `capture` refuses to arm when no host is subscribed

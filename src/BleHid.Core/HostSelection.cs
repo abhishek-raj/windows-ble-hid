@@ -163,7 +163,7 @@ public sealed class HostSelection
     }
 
     /// <summary>False only for a value that is present but not a string; absent reads as null.</summary>
-    private static bool TryReadString(JsonNode? node, out string? value)
+    internal static bool TryReadString(JsonNode? node, out string? value)
     {
         value = null;
         if (node is null) return true;

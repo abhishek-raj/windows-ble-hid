@@ -51,7 +51,7 @@
 
       <ui:TextBlock Text="{l:Tr app.capture.sendInputTo}" FontTypography="Subtitle" Margin="0,0,0,8" />
 
-      <ItemsControl ItemsSource="{Binding Targets}">
+      <ItemsControl x:Name="TargetList" ItemsSource="{Binding Targets}">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
             <!-- Built from WPF-UI's own card resources, because CardControl pads its content and
@@ -72,14 +72,31 @@
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
                   <StackPanel VerticalAlignment="Center">
                     <ui:TextBlock Text="{Binding Title}" FontTypography="BodyStrong" />
                     <ui:TextBlock Text="{Binding Detail}" FontTypography="Caption" TextWrapping="Wrap"
                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                   </StackPanel>
+                  <!-- Disabled rather than hidden at the ends, so the buttons don't shift as cards move. -->
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0"
+                              Visibility="{Binding HasHostSettings, Converter={StaticResource BoolToVisibility}}">
+                    <ui:Button Appearance="Transparent" Padding="6" MinWidth="0"
+                               Icon="{ui:SymbolIcon ChevronUp24}" Tag="Up"
+                               IsEnabled="{Binding CanMoveUp}"
+                               ToolTip="{Binding Title, Converter={l:Format app.capture.moveUp}}"
+                               AutomationProperties.Name="{Binding Title, Converter={l:Format app.capture.moveUp}}"
+                               Click="OnMoveUp" />
+                    <ui:Button Appearance="Transparent" Padding="6" MinWidth="0" Margin="2,0,0,0"
+                               Icon="{ui:SymbolIcon ChevronDown24}" Tag="Down"
+                               IsEnabled="{Binding CanMoveDown}"
+                               ToolTip="{Binding Title, Converter={l:Format app.capture.moveDown}}"
+                               AutomationProperties.Name="{Binding Title, Converter={l:Format app.capture.moveDown}}"
+                               Click="OnMoveDown" />
+                  </StackPanel>
                   <!-- WPF-UI reserves 120 px for a radio button's label; there is none here. -->
-                  <RadioButton Grid.Column="1" Margin="14,0,0,0" MinWidth="0" Padding="0"
+                  <RadioButton Grid.Column="2" Margin="14,0,0,0" MinWidth="0" Padding="0"
                                VerticalAlignment="Center" HorizontalAlignment="Right"
                                GroupName="InputTarget"
                                AutomationProperties.Name="{Binding Title}"
@@ -121,6 +138,20 @@
                                        AutomationProperties.Name="{l:Tr app.capture.reverseScroll}"
                                        AutomationProperties.HelpText="{l:Tr app.capture.reverseScroll.tooltip}"
                                        Checked="OnReverseScrollToggled" Unchecked="OnReverseScrollToggled" />
+                    </Grid>
+                    <Grid ToolTip="{l:Tr app.capture.includeInSwitching.tooltip}" Background="Transparent">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <ui:TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
+                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                    Text="{l:Tr app.capture.includeInSwitching}" />
+                      <ui:ToggleSwitch Grid.Column="1" Margin="14,6,0,6"
+                                       IsChecked="{Binding IncludedInSwitching, Mode=OneWay}"
+                                       AutomationProperties.Name="{l:Tr app.capture.includeInSwitching}"
+                                       AutomationProperties.HelpText="{l:Tr app.capture.includeInSwitching.tooltip}"
+                                       Checked="OnIncludeInSwitchingToggled" Unchecked="OnIncludeInSwitchingToggled" />
                     </Grid>
                   </StackPanel>
                 </Border>

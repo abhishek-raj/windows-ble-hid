@@ -231,22 +231,29 @@ public sealed class PeripheralService : INotifyPropertyChanged
         {
             await _peripheral.RefreshHostNamesAsync();
             if (_peripheral is null) return;
-
-            var signature = Signature(_peripheral);
-            if (signature != _hostSignature)
-            {
-                Hosts.Clear();
-                foreach (var host in _peripheral.Hosts()) Hosts.Add(host);
-                _hostSignature = signature;
-                RebuildTargets();
-            }
-
-            SyncTargetState();
+            ApplyHostList();
         }
         finally
         {
             _refreshingHosts = false;
         }
+    }
+
+    /// <summary>Rebuilds the list when the hosts, their names or their order changed. UI thread only.</summary>
+    private void ApplyHostList()
+    {
+        if (_peripheral is null) return;
+
+        var signature = Signature(_peripheral);
+        if (signature != _hostSignature)
+        {
+            Hosts.Clear();
+            foreach (var host in _peripheral.Hosts()) Hosts.Add(host);
+            _hostSignature = signature;
+            RebuildTargets();
+        }
+
+        SyncTargetState();
     }
 
     public void Select(TargetOption option)
@@ -294,6 +301,23 @@ public sealed class PeripheralService : INotifyPropertyChanged
         option.ReverseScroll = _peripheral.ReverseScrollFor(host);
     }
 
+    public void SetIncludedInSwitching(TargetOption option, bool included)
+    {
+        if (_peripheral is null || option.Host is not { } host) return;
+        if (!_peripheral.SetIncludedInSwitching(host, included, out var error))
+            Append($"[host] could not save the switching order: {error}");
+        option.IncludedInSwitching = _peripheral.IsIncludedInSwitching(host);
+    }
+
+    /// <summary>Moves a host and rebuilds the list in its new order before returning.</summary>
+    public void MoveHost(TargetOption option, HostMove move)
+    {
+        if (_peripheral is null || option.Host is not { } host) return;
+        if (!_peripheral.MoveHost(host, move, out var error))
+            Append($"[host] could not save the switching order: {error}");
+        ApplyHostList();
+    }
+
     // The CLI or a hand edit can change the settings while the window is open.
     private void OnHostSettingsChanged()
     {
@@ -309,7 +333,11 @@ public sealed class PeripheralService : INotifyPropertyChanged
             if (option.Host is not { } host) continue;
             option.IsoKeySwap = _peripheral.IsoKeySwapFor(host);
             option.ReverseScroll = _peripheral.ReverseScrollFor(host);
+            option.IncludedInSwitching = _peripheral.IsIncludedInSwitching(host);
         }
+        // A new order changes the host signature, which rebuilds the list in that order. Names
+        // haven't changed, so this needs no name lookup and can run at once.
+        ApplyHostList();
     }
 
     private int IndexOf(string? deviceId)
@@ -341,8 +369,11 @@ public sealed class PeripheralService : INotifyPropertyChanged
                 Kind = TargetKind.Host,
                 DeviceId = hosts[i].DeviceId,
                 Host = hosts[i],
+                CanMoveUp = i > 0,
+                CanMoveDown = i < hosts.Count - 1,
                 IsoKeySwap = _peripheral.IsoKeySwapFor(hosts[i]),
-                ReverseScroll = _peripheral.ReverseScrollFor(hosts[i])
+                ReverseScroll = _peripheral.ReverseScrollFor(hosts[i]),
+                IncludedInSwitching = _peripheral.IsIncludedInSwitching(hosts[i])
             });
         }
 

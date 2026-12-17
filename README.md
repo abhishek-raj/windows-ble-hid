@@ -229,7 +229,7 @@ pick a host. From there it is hotkeys only — there is no console to type into:
 
 | Hotkey | Action |
 | --- | --- |
-| `Ctrl` + `Alt` + `CapsLock` or `Ctrl` + `D` + `C` | Switch target: this PC → host 1 → … → host N → this PC |
+| `Ctrl` + `Alt` + `CapsLock` or `Ctrl` + `D` + `C` | Switch target: this PC → each device in [your order](#device-order-and-switching) → this PC |
 | `Ctrl` + `Alt` + `Q` | Return input to this PC (does **not** exit — use `--stop`) |
 | Your [stop and start shortcut](#stop-and-start-shortcut), if set | Stop or start the peripheral; the process keeps running |
 
@@ -311,6 +311,8 @@ notification-area menu, or type `quit` in the CLI, before rebuilding to avoid `M
 | `host <n\|next\|local\|all>` | Choose the target |
 | `host <n> iso-swap <on\|off>` | Swap `^` and `<` for an Apple device with a European layout ([details](#apple-devices-swap-two-keys-on-european-layouts)) |
 | `host <n> reverse-scroll <on\|off>` | Reverse the scroll direction on a device ([details](#reverse-scrolling)) |
+| `host <n> switching <on\|off>` | Include a device in, or leave it out of, switching ([details](#device-order-and-switching)) |
+| `host <n> move <up\|down\|first\|last>` | Change a device's place in the list and in switching |
 | `gesture` | Show whether shake-to-switch is on |
 | `gesture <on\|off>` | Toggle shake-to-switch; applies to a running session |
 | `status` | Advertisement state, subscriber counts, current target, lock keys |
@@ -320,7 +322,7 @@ notification-area menu, or type `quit` in the CLI, before rebuilding to avoid `M
 
 | Hotkey | Action |
 | --- | --- |
-| `Ctrl` + `Alt` + `CapsLock` or `Ctrl` + `D` + `C` | Switch target: this PC → host 1 → … → host N → this PC |
+| `Ctrl` + `Alt` + `CapsLock` or `Ctrl` + `D` + `C` | Switch target: this PC → each device in [your order](#device-order-and-switching) → this PC |
 | `Ctrl` + `Alt` + `Q` | Stop capturing |
 
 When the target is **this PC**, input passes through untouched so you can use your own
@@ -413,6 +415,33 @@ reverse scrolling for it:
 It works like the [ISO key swap](#apple-devices-swap-two-keys-on-european-layouts): stored by
 Bluetooth address, a plain name also accepted when editing by hand, and applied to a running
 session at once. Only vertical scrolling is reversed; BleHid does not send horizontal scrolling.
+
+### Device order and switching
+
+The switch shortcuts and [shake](#shake-to-switch) go from this PC through your devices in
+order and back to this PC. You can choose that order, and leave out devices you rarely
+switch to:
+
+- **Desktop app:** on the **Capture** page, use the up and down arrows on a device to move it,
+  and turn off **Include when switching** to leave it out.
+- **CLI:** `host <n> move up` (or `down`, `first`, `last`) and `host <n> switching off` (`on`
+  to undo). `host` lists devices in your order, so `host <n>` always matches its numbers, and
+  marks the ones left out.
+- **Config file:** `%LOCALAPPDATA%\BleHid\device-order.json`, top to bottom:
+
+  ```json
+  { "Devices": [
+      { "Address": "79:4f:ad:95:0b:7c", "Name": "iPhone" },
+      { "Address": "5d:a6:e0:28:f7:36", "Name": "iPad", "Switching": false },
+      "Ana's iPhone" ] }
+  ```
+
+A device left out of switching can still be selected by clicking it on the **Capture** page or
+with `host <n>`; the next switch then moves on to the following device. If every connected
+device is left out, switching stays on this PC. New devices appear at the end, and a device
+that is not connected keeps its place for when it comes back. Like the other per-device
+settings, devices are stored by Bluetooth address, a plain name is accepted when editing by
+hand, and changes apply to a running session or background mode at once.
 
 ### Lock key state
 
