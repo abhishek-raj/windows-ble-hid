@@ -17,6 +17,7 @@ public static class HidDescriptors
 
     public const byte KeyboardReportId = 1;
     public const byte MouseReportId    = 2;
+    public const byte ConsumerReportId = 3;
 
     public const byte ReportTypeInput  = 1;
     public const byte ReportTypeOutput = 2;
@@ -30,7 +31,7 @@ public static class HidDescriptors
     /// <summary>bcdHID 1.11, country code 0, flags = RemoteWake | NormallyConnectable.</summary>
     public static readonly byte[] HidInformationValue = [0x11, 0x01, 0x00, 0x03];
 
-    /// <summary>Composite descriptor: keyboard on report ID 1, mouse on report ID 2.</summary>
+    /// <summary>Composite descriptor: keyboard on report ID 1, mouse on 2, consumer control on 3.</summary>
     public static readonly byte[] ReportMapValue =
     [
         // ---- Keyboard (Report ID 1) ----
@@ -109,6 +110,23 @@ public static class HidDescriptors
         0x95, 0x01,       //     Report Count (1)
         0x81, 0x06,       //     Input (Data,Var,Rel) - wheel
         0xC0,             //   End Collection
+        0xC0,             // End Collection
+
+        // ---- Consumer control (Report ID 3) ----
+        // One 16-bit usage at a time, which covers Eject (it toggles the iOS on-screen keyboard)
+        // and leaves room for media keys. Adding it changes the report map, so hosts that cached
+        // the old one see it only after forgetting and pairing again.
+        0x05, 0x0C,       // Usage Page (Consumer)
+        0x09, 0x01,       // Usage (Consumer Control)
+        0xA1, 0x01,       // Collection (Application)
+        0x85, ConsumerReportId,
+        0x15, 0x00,       //   Logical Minimum (0)
+        0x26, 0xFF, 0x03, //   Logical Maximum (1023)
+        0x19, 0x00,       //   Usage Minimum (0)
+        0x2A, 0xFF, 0x03, //   Usage Maximum (1023)
+        0x75, 0x10,       //   Report Size (16)
+        0x95, 0x01,       //   Report Count (1)
+        0x81, 0x00,       //   Input (Data,Array,Abs)
         0xC0              // End Collection
     ];
 }

@@ -47,6 +47,7 @@ public sealed class BleHidPeripheral : IAsyncDisposable
     private GattServiceProvider? _batteryProvider;
     private GattLocalCharacteristic? _keyboardInput;
     private GattLocalCharacteristic? _mouseInput;
+    private GattLocalCharacteristic? _consumerInput;
     private byte[] _lastKeyboardReport = new byte[HidReports.KeyboardReportLength];
     private byte[] _lastMouseReport = new byte[HidReports.MouseReportLength];
     private const byte CapsLockUsage = 0x39;
@@ -67,6 +68,7 @@ public sealed class BleHidPeripheral : IAsyncDisposable
 
     public int SubscribedKeyboardClients => CountLiveClients(_keyboardInput);
     public int SubscribedMouseClients => CountLiveClients(_mouseInput);
+    public int SubscribedConsumerClients => CountLiveClients(_consumerInput);
 
     // WinRT keeps a bonded host's CCCD entry in SubscribedClients after the ACL drops, so a
     // subscriber only counts while the device it belongs to has not been seen disconnecting.
@@ -181,6 +183,10 @@ public sealed class BleHidPeripheral : IAsyncDisposable
 
         _mouseInput = await CreateInputReportAsync("Mouse input report", service,
             HidDescriptors.MouseReportId, () => _lastMouseReport);
+
+        // Optional: a host that bonded before this existed won't subscribe to it until it pairs again.
+        _consumerInput = await CreateInputReportAsync("Consumer input report", service,
+            HidDescriptors.ConsumerReportId, () => HidReports.Consumer(0));
 
         await CreateBatteryServiceAsync();
 
@@ -726,8 +732,30 @@ public sealed class BleHidPeripheral : IAsyncDisposable
         return NotifyAsync(_keyboardInput, _lastKeyboardReport);
     }
 
-    public Task SendMouseAsync(MouseButtons buttons, int dx, int dy, int wheel)
+    /// <summary>
+    /// Presses and releases one consumer control key (e.g. <see cref="HidReports.ConsumerEject"/>)
+    /// on the current target. False when input is on this PC, or the target hasn't subscribed to
+    /// consumer reports, which a host paired before they existed won't do until it pairs again.
+    /// </summary>
+    public async Task<bool> SendConsumerKeyAsync(ushort usage)
     {
+        if (_localOnly || _consumerInput is null) return false;
+        var target = _selectedHostId;
+        if (!_consumerInput.SubscribedClients.Any(client =>
+                target is null || string.Equals(client.Session.DeviceId.Id, target, StringComparison.OrdinalIgnoreCase)))
+        {
+            Log?.Invoke("[hid] the target hasn't subscribed to consumer keys - forget the PC on it and pair again");
+            return false;
+        }
+
+        await NotifyAsync(_consumerInput, HidReports.Consumer(usage));
+        await Task.Delay(30);
+        await NotifyAsync(_consumerInput, HidReports.Consumer(0));
+        Log?.Invoke($"[hid] consumer key 0x{usage:x2} sent to {SelectedHostDisplay}");
+        return true;
+    }
+
+    public Task SendMouseAsync(MouseButtons buttons, int dx, int dy, int wheel)    {
         _lastMouseReport = HidReports.Mouse(buttons, dx, dy, wheel);
         var report = _lastMouseReport;
         var reverse = _reverseScroll.Current;

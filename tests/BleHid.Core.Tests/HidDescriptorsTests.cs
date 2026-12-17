@@ -90,6 +90,19 @@ public class HidDescriptorsTests
             HidReports.Mouse(MouseButtons.None, 0, 0, 0).Length);
     }
 
+    /// <summary>One 16-bit consumer usage = 2 bytes, little-endian like every HID field.</summary>
+    [Fact]
+    public void Consumer_report_matches_the_descriptor_and_carries_eject()
+    {
+        var map = HidDescriptors.ReportMapValue;
+        Assert.True(IndexOfPair(map, 0x85, HidDescriptors.ConsumerReportId) >= 0, "consumer report ID missing");
+        Assert.True(IndexOfPair(map, 0x75, 0x10) >= 0, "16-bit report size missing");
+
+        Assert.Equal(HidReports.ConsumerReportLength, HidReports.Consumer(0).Length);
+        Assert.Equal(new byte[] { 0xB8, 0x00 }, HidReports.Consumer(HidReports.ConsumerEject));
+        Assert.Equal(new byte[] { 0x00, 0x00 }, HidReports.Consumer(0));
+    }
+
     [Fact]
     public void Mouse_descriptor_logical_range_matches_the_clamp_in_code()
     {

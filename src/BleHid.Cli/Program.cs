@@ -90,6 +90,7 @@ foreach (var (command, key) in new[]
 {
     ("type <text>", "cli.help.type"),
     ("key <name>", "cli.help.key"),
+    ("eject", "cli.help.eject"),
     ("move <dx> <dy>", "cli.help.move"),
     ("click <l|r|m>", "cli.help.click"),
     ("scroll <n>", "cli.help.scroll"),
@@ -440,6 +441,13 @@ while (true)
                     await peripheral.ReleaseKeysAsync();
                 }
                 else Console.WriteLine("  " + Loc.T("cli.unknownKey", ("key", argument)));
+                break;
+
+            case "eject":
+                if (peripheral.IsLocalTarget)
+                    Console.WriteLine("  " + Loc.T("cli.eject.noTarget"));
+                else
+                    await peripheral.SendConsumerKeyAsync(HidReports.ConsumerEject);
                 break;
 
             case "move":
