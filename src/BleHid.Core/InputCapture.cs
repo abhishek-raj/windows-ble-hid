@@ -320,18 +320,34 @@ public sealed class InputCapture : IDisposable
         if (++_followUpRearms < FollowUpRearmDelaysMs.Length) StartFollowUpTimer();
     }
 
-    /// <summary>Re-installs both hooks so this process is at the head of the hook chains.</summary>
+    /// <summary>
+    /// Re-installs both hooks so this process is at the head of the hook chains. The new hook
+    /// goes in before the old one comes out: the other way round leaves a moment with no hook at
+    /// all, and a key released then goes to the local window instead of the host, which keeps
+    /// it held there. Both calls run on this thread, which isn't pumping messages meanwhile, so
+    /// no event can reach both hooks. If installing fails, the old hook stays.
+    /// </summary>
     private void Rearm(string reason)
     {
         var module = GetModuleHandle(null);
-        if (_keyboardHook != IntPtr.Zero) UnhookWindowsHookEx(_keyboardHook);
-        _keyboardHook = SetWindowsHookEx(WH_KEYBOARD_LL, _keyboardProc!, module, 0);
-        if (_mouseHook != IntPtr.Zero) UnhookWindowsHookEx(_mouseHook);
-        _mouseHook = SetWindowsHookEx(WH_MOUSE_LL, _mouseProc!, module, 0);
+        var keyboardError = ReplaceHook(ref _keyboardHook, WH_KEYBOARD_LL, _keyboardProc!, module);
+        var mouseError = ReplaceHook(ref _mouseHook, WH_MOUSE_LL, _mouseProc!, module);
         _rearms++;
 
-        if (Verbose)
+        if (keyboardError != 0 || mouseError != 0)
+            Log?.Invoke($"  [hook] re-arm failed: {reason} (keyboard err {keyboardError}, mouse err {mouseError}); kept the previous hook");
+        else if (Verbose)
             Log?.Invoke($"  [hook] re-armed: {reason} (keyboard=0x{_keyboardHook:x}, mouse=0x{_mouseHook:x}, rearms={_rearms})");
+    }
+
+    /// <returns>0 on success, otherwise the Win32 error from installing the new hook.</returns>
+    private static int ReplaceHook(ref IntPtr hook, int kind, LowLevelProc proc, IntPtr module)
+    {
+        var replacement = SetWindowsHookEx(kind, proc, module, 0);
+        if (replacement == IntPtr.Zero) return Marshal.GetLastWin32Error();
+        if (hook != IntPtr.Zero) UnhookWindowsHookEx(hook);
+        hook = replacement;
+        return 0;
     }
 
     private IntPtr KeyboardHookProc(int code, IntPtr wParam, IntPtr lParam)
