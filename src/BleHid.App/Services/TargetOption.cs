@@ -61,6 +61,18 @@ public sealed class TargetOption : INotifyPropertyChanged
         }
     }
 
+    private bool _showKeyboardWhenAway;
+    public bool ShowKeyboardWhenAway
+    {
+        get => _showKeyboardWhenAway;
+        set
+        {
+            if (_showKeyboardWhenAway == value) return;
+            _showKeyboardWhenAway = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowKeyboardWhenAway)));
+        }
+    }
+
     private bool _isSelected;
     public bool IsSelected
     {

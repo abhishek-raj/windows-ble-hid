@@ -102,6 +102,8 @@ foreach (var (command, key) in new[]
     ("host <n> iso-swap <on|off>", "cli.help.isoSwap"),
     ("host <n> reverse-scroll <on|off>", "cli.help.reverseScroll"),
     ("host <n> switching <on|off>", "cli.help.hostSwitching"),
+    ("host <n> show-keyboard <on|off>", "cli.help.hostShowKeyboard"),
+    ("host <n> eject", "cli.help.hostEject"),
     ("host <n> move <up|down|first|last>", "cli.help.hostMove"),
     ("gesture", "cli.help.gesture"),
     ("gesture <on|off>", "cli.help.gestureToggle"),
@@ -120,6 +122,7 @@ foreach (var (command, key) in new[]
 Console.WriteLine();
 Console.WriteLine(Loc.T("cli.help.whileCapturing"));
 Console.WriteLine(ConsoleText.Help(Shortcuts.SwitchTarget, "cli.help.switchTarget", width: HelpWidth));
+Console.WriteLine(ConsoleText.Help(Shortcuts.OnScreenKeyboard, "cli.help.onScreenKeyboard", width: HelpWidth));
 Console.WriteLine();
 Console.WriteLine(Loc.T("cli.help.backgroundTitle"));
 foreach (var (option, key) in new[]
@@ -265,7 +268,7 @@ while (true)
                 var trimmed = argument.Trim();
                 var hostArgs = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-                if (hostArgs.Length >= 2 && hostArgs[1].ToLowerInvariant() is "iso-swap" or "reverse-scroll" or "switching")
+                if (hostArgs.Length >= 2 && hostArgs[1].ToLowerInvariant() is "iso-swap" or "reverse-scroll" or "switching" or "show-keyboard")
                 {
                     var setting = hostArgs[1].ToLowerInvariant();
                     var settingHosts = peripheral.Hosts();
@@ -274,6 +277,7 @@ while (true)
                     {
                         "iso-swap" => peripheral.SetIsoKeySwap(host, on, out settingError),
                         "reverse-scroll" => peripheral.SetReverseScroll(host, on, out settingError),
+                        "show-keyboard" => peripheral.SetShowKeyboardWhenAway(host, on, out settingError),
                         _ => peripheral.SetIncludedInSwitching(host, on, out settingError)
                     };
 
@@ -282,6 +286,7 @@ while (true)
                         {
                             "iso-swap" => "cli.usage.isoSwap",
                             "reverse-scroll" => "cli.usage.reverseScroll",
+                            "show-keyboard" => "cli.usage.showKeyboard",
                             _ => "cli.usage.hostSwitching"
                         }));
                     else if (settingIndex < 1 || settingIndex > settingHosts.Count)
@@ -293,9 +298,22 @@ while (true)
                             {
                                 "iso-swap" => "cli.host.isoSwapState",
                                 "reverse-scroll" => "cli.host.reverseScrollState",
+                                "show-keyboard" => "cli.host.showKeyboardState",
                                 _ => "cli.host.switchingState"
                             },
                             ("host", settingHosts[settingIndex - 1].Display), ("state", Loc.T(hostArgs[2] == "on" ? "common.on" : "common.off"))));
+                    break;
+                }
+
+                if (hostArgs.Length >= 2 && hostArgs[1].Equals("eject", StringComparison.OrdinalIgnoreCase))
+                {
+                    var ejectHosts = peripheral.Hosts();
+                    if (hostArgs.Length != 2 || !int.TryParse(hostArgs[0], out var ejectIndex))
+                        Console.WriteLine("  " + Loc.T("cli.usage.hostEject"));
+                    else if (ejectIndex < 1 || ejectIndex > ejectHosts.Count)
+                        Console.WriteLine("  " + Loc.T("cli.host.notFound"));
+                    else
+                        await peripheral.ToggleOnScreenKeyboardAsync(ejectHosts[ejectIndex - 1]);
                     break;
                 }
 
@@ -359,6 +377,7 @@ while (true)
                         : "   " + (peripheral.LockKeysMeasured(hosts[i].DeviceId) ? locks : Loc.T("cli.host.inferred", ("locks", locks)));
                     if (peripheral.IsoKeySwapFor(hosts[i])) note += "   " + Loc.T("cli.host.isoSwapMarker");
                     if (peripheral.ReverseScrollFor(hosts[i])) note += "   " + Loc.T("cli.host.reverseScrollMarker");
+                    if (peripheral.ShowKeyboardWhenAwayFor(hosts[i])) note += "   " + Loc.T("cli.host.showKeyboardMarker");
                     if (!peripheral.IsIncludedInSwitching(hosts[i])) note += "   " + Loc.T("cli.host.notInSwitchingMarker");
                     Console.WriteLine($"  {marker} {i + 1}. {hosts[i].Display}{note}");
                 }
@@ -444,10 +463,8 @@ while (true)
                 break;
 
             case "eject":
-                if (peripheral.IsLocalTarget)
-                    Console.WriteLine("  " + Loc.T("cli.eject.noTarget"));
-                else
-                    await peripheral.SendConsumerKeyAsync(HidReports.ConsumerEject);
+                // The peripheral logs where it went, or why it couldn't go anywhere.
+                await peripheral.ToggleOnScreenKeyboardAsync();
                 break;
 
             case "move":

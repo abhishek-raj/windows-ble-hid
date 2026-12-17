@@ -38,4 +38,7 @@ public static class AppPaths
 
     /// <summary>The user's host order, and which hosts the switch hotkeys leave out.</summary>
     public static string DeviceOrderConfig => InRoot("device-order.json");
+
+    /// <summary>Hosts whose on-screen keyboard is shown with Eject while input is elsewhere.</summary>
+    public static string OnScreenKeyboardConfig => InRoot("onscreen-keyboard.json");
 }

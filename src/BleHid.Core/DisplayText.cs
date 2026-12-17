@@ -54,11 +54,13 @@ public static class Shortcuts
     public static string Stop => Compact(Ctrl, "Alt", "Q");
     public static string SwitchTarget => Compact(Ctrl, "Alt", CapsLock);
     public static string SwitchTargetAlternative => Compact(Ctrl, "D", "C");
+    public static string OnScreenKeyboard => Compact(Ctrl, "D", "K");
 
     /// <summary>Spaced forms for the Capture page, where each shortcut stands on its own.</summary>
     public static string StopSpaced => Spaced(Ctrl, "Alt", "Q");
     public static string SwitchTargetSpaced => Spaced(Ctrl, "Alt", CapsLock);
     public static string SwitchTargetAlternativeSpaced => Spaced(Ctrl, "D", "C");
+    public static string OnScreenKeyboardSpaced => Spaced(Ctrl, "D", "K");
 
     /// <summary>Lets any string use {stopShortcut}, {switchShortcut} and {alternativeShortcut}.</summary>
     public static void ShareWithTranslations()

@@ -393,6 +393,86 @@ public sealed class InputCaptureTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void Ctrl_d_k_toggles_the_keyboard_without_leaking_ctrl_d(bool passThrough)
+    {
+        using var capture = new InputCapture();
+        capture.SetPassThrough(passThrough);
+        var injected = new List<InputCapture.LocalKey>();
+        capture.InjectLocalKeys = keys => { injected.AddRange(keys); return true; };
+        var reports = new List<byte[]>();
+        capture.KeyboardReport += (_, usages) => reports.Add(usages);
+        var requests = 0;
+        capture.OnScreenKeyboardRequested += () => requests++;
+        capture.HandleKeyboardEvent(LeftControl, true);
+
+        Assert.True(capture.HandleKeyboardEvent(0x44, true));
+        Assert.True(capture.HandleKeyboardEvent(0x44, true));
+        Assert.True(capture.HandleKeyboardEvent(0x4B, true));
+        Assert.True(capture.HandleKeyboardEvent(0x4B, true));
+        // Releases of keys Windows never saw pressed are harmless either way, as with Ctrl+D+C.
+        capture.HandleKeyboardEvent(0x4B, false);
+        capture.HandleKeyboardEvent(0x44, false);
+
+        Assert.Equal(1, requests);
+        Assert.Empty(injected);
+        Assert.DoesNotContain(reports, usages => usages.Contains((byte)0x07));
+    }
+
+    [Fact]
+    public void Held_back_ctrl_d_reaches_a_host_before_the_next_key()
+    {
+        using var capture = new InputCapture();
+        var reports = new List<(KeyModifiers Modifiers, byte[] Usages)>();
+        capture.HandleKeyboardEvent(LeftControl, true);
+        capture.KeyboardReport += (modifiers, usages) => reports.Add((modifiers, usages));
+
+        Assert.True(capture.HandleKeyboardEvent(0x44, true));
+        Assert.Empty(reports);
+        Assert.True(capture.HandleKeyboardEvent(0x58, true));
+
+        Assert.Equal(2, reports.Count);
+        Assert.Equal(KeyModifiers.LeftControl, reports[0].Modifiers);
+        Assert.Equal(new byte[] { 0x07 }, reports[0].Usages);
+        Assert.Equal(new byte[] { 0x07, 0x1B }, reports[1].Usages);
+    }
+
+    [Theory]
+    [InlineData(0x44, false)] // D released: Ctrl+D typed on its own
+    [InlineData(LeftControl, false)] // Ctrl released first: still Ctrl+D, not a plain d
+    [InlineData(0x58, true)] // another key: Ctrl+D, then that key
+    public void Held_back_ctrl_d_is_sent_to_this_pc_in_order_with_the_next_key(int nextKey, bool nextIsDown)
+    {
+        using var capture = new InputCapture();
+        capture.SetPassThrough(true);
+        var injected = new List<InputCapture.LocalKey>();
+        capture.InjectLocalKeys = keys => { injected.AddRange(keys); return true; };
+        Assert.False(capture.HandleKeyboardEvent(LeftControl, true));
+
+        Assert.True(capture.HandleKeyboardEvent(0x44, true, 0x20));
+        Assert.Empty(injected);
+        Assert.True(capture.HandleKeyboardEvent(nextKey, nextIsDown));
+
+        Assert.Equal(new[] { new InputCapture.LocalKey(0x44, true, 0x20, false), new InputCapture.LocalKey(nextKey, nextIsDown, 0, false) },
+            injected);
+    }
+
+    [Fact]
+    public void Ctrl_shift_d_is_not_held_back()
+    {
+        using var capture = new InputCapture();
+        var reports = new List<byte[]>();
+        capture.HandleKeyboardEvent(LeftControl, true);
+        capture.HandleKeyboardEvent(LeftShift, true);
+        capture.KeyboardReport += (_, usages) => reports.Add(usages);
+
+        Assert.True(capture.HandleKeyboardEvent(0x44, true));
+
+        Assert.Equal(new[] { new byte[] { 0x07 } }, reports);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void Ctrl_alt_q_still_stops_without_switching(bool passThrough)
     {
         using var capture = new InputCapture();

@@ -153,6 +153,29 @@
                                        AutomationProperties.HelpText="{l:Tr app.capture.includeInSwitching.tooltip}"
                                        Checked="OnIncludeInSwitchingToggled" Unchecked="OnIncludeInSwitchingToggled" />
                     </Grid>
+                    <Grid ToolTip="{l:Tr app.capture.showKeyboard.tooltip}" Background="Transparent">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <ui:TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
+                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                    Text="{l:Tr app.capture.showKeyboard}" />
+                      <!-- Only while the setting is on: it's for putting the device back in step. -->
+                      <ui:Button Grid.Column="1" Appearance="Transparent" Padding="6" MinWidth="0" Margin="14,0,0,0"
+                                 VerticalAlignment="Center"
+                                 Icon="{ui:SymbolIcon Keyboard24}"
+                                 Visibility="{Binding ShowKeyboardWhenAway, Converter={StaticResource BoolToVisibility}}"
+                                 ToolTip="{Binding Title, Converter={l:Format app.capture.toggleKeyboard}}"
+                                 AutomationProperties.Name="{Binding Title, Converter={l:Format app.capture.toggleKeyboard}}"
+                                 Click="OnToggleOnScreenKeyboard" />
+                      <ui:ToggleSwitch Grid.Column="2" Margin="14,6,0,6"
+                                       IsChecked="{Binding ShowKeyboardWhenAway, Mode=OneWay}"
+                                       AutomationProperties.Name="{l:Tr app.capture.showKeyboard}"
+                                       AutomationProperties.HelpText="{l:Tr app.capture.showKeyboard.tooltip}"
+                                       Checked="OnShowKeyboardWhenAwayToggled" Unchecked="OnShowKeyboardWhenAwayToggled" />
+                    </Grid>
                   </StackPanel>
                 </Border>
               </Grid>
@@ -194,6 +217,18 @@
                         FontTypography="Body" TextWrapping="Wrap" Margin="0,4,0,0"
                         Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </StackPanel>
+      </ui:CardControl>
+
+      <ui:CardControl Icon="{ui:SymbolIcon Keyboard24}" Margin="0,0,0,8">
+        <ui:CardControl.Header>
+          <StackPanel>
+            <ui:TextBlock Text="{l:Tr app.capture.onScreenKeyboard}" FontTypography="BodyStrong" />
+            <ui:TextBlock Text="{l:Tr app.capture.onScreenKeyboard.description}" FontTypography="Caption" TextWrapping="Wrap"
+                          Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+          </StackPanel>
+        </ui:CardControl.Header>
+        <ui:TextBlock Text="{x:Static core:Shortcuts.OnScreenKeyboardSpaced}" FontFamily="Cascadia Mono, Consolas"
+                      FontTypography="Body" />
       </ui:CardControl>
 
       <ui:CardControl Icon="{ui:SymbolIcon Dismiss24}">

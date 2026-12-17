@@ -107,9 +107,11 @@ The same shortcuts work in the desktop app and interactive CLI:
 | --- | --- |
 | `Ctrl` + `Alt` + `Q` | Stop and return control to this PC |
 | `Ctrl` + `Alt` + `CapsLock` or `Ctrl` + `D` + `C` | Switch which device you are driving, including back to this PC |
+| `Ctrl` + `D` + `K` | Show or hide the on-screen keyboard on an iPhone or iPad ([details](#on-screen-keyboard-on-iphone-and-ipad)) |
 
-To turn BleHid off and on from the keyboard, for example so an iPhone shows its on-screen
-keyboard again, set a [stop and start shortcut](#stop-and-start-shortcut).
+An iPhone or iPad can also show its on-screen keyboard by itself whenever you switch away from
+it; see [On-screen keyboard on iPhone and iPad](#on-screen-keyboard-on-iphone-and-ipad). To
+turn BleHid off and on from the keyboard, set a [stop and start shortcut](#stop-and-start-shortcut).
 
 The CLI also offers scripted input (`type`, `move`) and diagnostics.
 
@@ -313,6 +315,9 @@ notification-area menu, or type `quit` in the CLI, before rebuilding to avoid `M
 | `host <n> reverse-scroll <on\|off>` | Reverse the scroll direction on a device ([details](#reverse-scrolling)) |
 | `host <n> switching <on\|off>` | Include a device in, or leave it out of, switching ([details](#device-order-and-switching)) |
 | `host <n> move <up\|down\|first\|last>` | Change a device's place in the list and in switching |
+| `host <n> show-keyboard <on\|off>` | Show a device's on-screen keyboard while input is elsewhere ([details](#on-screen-keyboard-on-iphone-and-ipad)) |
+| `host <n> eject` | Show or hide the on-screen keyboard on a device |
+| `eject` | Same, on the device you are driving, if the setting is on for it |
 | `gesture` | Show whether shake-to-switch is on |
 | `gesture <on\|off>` | Toggle shake-to-switch; applies to a running session |
 | `status` | Advertisement state, subscriber counts, current target, lock keys |
@@ -323,6 +328,7 @@ notification-area menu, or type `quit` in the CLI, before rebuilding to avoid `M
 | Hotkey | Action |
 | --- | --- |
 | `Ctrl` + `Alt` + `CapsLock` or `Ctrl` + `D` + `C` | Switch target: this PC → each device in [your order](#device-order-and-switching) → this PC |
+| `Ctrl` + `D` + `K` | Show or hide the [on-screen keyboard](#on-screen-keyboard-on-iphone-and-ipad) on the device you are driving, if the setting is on for it |
 | `Ctrl` + `Alt` + `Q` | Stop capturing |
 
 When the target is **this PC**, input passes through untouched so you can use your own
@@ -442,6 +448,53 @@ device is left out, switching stays on this PC. New devices appear at the end, a
 that is not connected keeps its place for when it comes back. Like the other per-device
 settings, devices are stored by Bluetooth address, a plain name is accepted when editing by
 hand, and changes apply to a running session or background mode at once.
+
+### On-screen keyboard on iPhone and iPad
+
+An iPhone or iPad hides its on-screen keyboard while a hardware keyboard is connected, and
+BleHid stays connected even when you switch to another device. Apple keyboards bring it back
+with the Eject key: Apple's iPhone User Guide says to press it on a Magic Keyboard to show the
+on-screen keyboard, and again to hide it. BleHid sends the same key.
+
+- **When you switch away:** turn on **Show on-screen keyboard when away** for the device.
+  When input moves to another device or this PC, BleHid sends Eject so you can type on the
+  screen. When input comes back, it sends Eject again to hide it, even if you have turned the
+  setting off in the meantime.
+  - **Desktop app:** the toggle under the device on the **Capture** page.
+  - **CLI:** `host <n> show-keyboard on` (`off` to undo); `host` marks devices with it on.
+  - **Config file:** `%LOCALAPPDATA%\BleHid\onscreen-keyboard.json`, in the same format as
+    [reverse scrolling](#reverse-scrolling).
+- **By hand:** press `Ctrl` + `D` + `K` while driving the device, or type `eject` in the CLI.
+  Both only act on the device you are driving, and only if the setting is on for it; on this
+  PC they do nothing. The keyboard button next to the **Show on-screen keyboard when away**
+  toggle, shown while it is on, and `host <n> eject` send Eject to that device whenever you
+  click or type them.
+
+`Ctrl` + `D` + `K` only works while capture is on. It is not registered with Windows, so it
+can't take a combination from another app, and it can't type a character the way
+`Ctrl` + `Alt` combinations do on many keyboard layouts. Press `D` before `K`: BleHid holds
+`Ctrl` + `D` back until it sees whether `K` follows, so the focused app or device never
+receives it (see [Known issues](#ctrl--d-arrives-on-release-while-capturing)).
+
+Eject switches the keyboard on and off, and the device doesn't report which it is. BleHid
+expects it shown while you are away and hidden while you are driving the device. If they get
+out of step, for example because you showed or hid the keyboard on the device yourself or
+switched apps there, which can reset it, press `Ctrl` + `D` + `K` or the keyboard button once
+while looking at the device. That changes only the device, so the automatic Ejects are right
+again from then on. If the device disconnects, BleHid forgets that it showed the keyboard.
+
+**Best for iPhone.** An iPhone has no button of its own to bring the on-screen keyboard back
+while a keyboard is connected, and it reacts to Eject anywhere, including the home screen. An
+iPad shows its own keyboard button at the bottom of the screen, so you may not need this there.
+iPadOS also ignores Eject unless a text field is selected, so switching away from an iPad on its
+home screen, or on another screen without one, puts it out of step. Click the keyboard button
+in BleHid or press `Ctrl` + `D` + `K` while driving it once to fix it.
+
+Tested on iPhone and iPad. Other systems may treat Eject differently, which is why it is off by default.
+Eject is sent on a report that older versions of BleHid didn't have. The iPad and an Android
+phone picked it up by themselves, but the iPhone had to pair again. If Eject does nothing and
+the log says the device hasn't subscribed to consumer keys, forget BleHid in the device's
+Bluetooth settings and pair again.
 
 ### Lock key state
 
@@ -715,11 +768,14 @@ cannot reproduce. To verify on a scaled display, run `capture` and read the hook
 
 If it still reports the scaled size, `SetProcessDpiAwarenessContext` is not taking effect.
 
-### The switch hotkey leaks one keypress
+### `Ctrl` + `D` arrives on release while capturing
 
-With the original `Ctrl`+`D`+`C` hotkey, whichever of `D` or `C` you press first reaches
-the current target before the combination completes. This can activate a host shortcut.
-Use `Ctrl`+`Alt`+`CapsLock` instead; the Caps Lock events are consumed by BleHid.
+So that `Ctrl`+`D`+`C` and `Ctrl`+`D`+`K` don't leak `Ctrl`+`D`, which deletes the selected
+file in File Explorer, BleHid holds `D` back while only `Ctrl` is down. If `C` or `K` follows,
+it is the shortcut and `D` goes nowhere. Anything else, including letting go of `D`, sends
+`Ctrl`+`D` on as usual, so a plain `Ctrl`+`D` arrives when you release `D` and doesn't repeat
+while held. Press `D` first: pressing `C` or `K` first sends `Ctrl`+`C` or `Ctrl`+`K` before
+the shortcut completes. With `Shift`, `Alt` or `Win` also held, `D` is not held back.
 
 At the `>` prompt — that is, when *not* capturing — `Ctrl`+`D` is console EOF and exits the
 app. The hotkey only means "switch host" while capture is running.
@@ -778,10 +834,11 @@ and the experiment protocol.
 
 - Platform fixes for provider-restart reconnect and bonded CCCD persistence
 - Test iPad, smart TV and Linux hosts
-- Consumer-control and media keys
+- Media keys. The consumer-control report added for Eject already covers them, so they won't
+  need pairing again
 - JIS/ABNT and other international keys (Yen, Ro, Henkan/Muhenkan, Katakana/Hiragana,
-  ABNT keypad comma). Needs a wider report-map key range, so existing hosts will need to
-  forget and re-pair once; planned alongside media keys so that happens only once
+  ABNT keypad comma). Needs a wider report-map key range, so existing hosts may need to
+  forget and re-pair once
 
 ---
 

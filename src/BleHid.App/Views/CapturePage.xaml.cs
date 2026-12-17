@@ -45,6 +45,15 @@ public partial class CapturePage : Page
     private void OnIncludeInSwitchingToggled(object sender, RoutedEventArgs e) =>
         ApplyHostToggle(sender, option => option.IncludedInSwitching, _service.SetIncludedInSwitching);
 
+    private void OnShowKeyboardWhenAwayToggled(object sender, RoutedEventArgs e) =>
+        ApplyHostToggle(sender, option => option.ShowKeyboardWhenAway, _service.SetShowKeyboardWhenAway);
+
+    private async void OnToggleOnScreenKeyboard(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is TargetOption option)
+            await _service.ToggleOnScreenKeyboardAsync(option);
+    }
+
     private void OnMoveUp(object sender, RoutedEventArgs e) => Move(sender, HostMove.Up);
 
     private void OnMoveDown(object sender, RoutedEventArgs e) => Move(sender, HostMove.Down);

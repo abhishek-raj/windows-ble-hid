@@ -161,6 +161,35 @@ Needs two or more connected devices.
       unreadable file is reported in the log and the app refuses to overwrite it
 - [ ] Narrator reads the arrows as "Move &lt;device&gt; up/down"
 
+### On-screen keyboard (Eject)
+
+Needs an iPhone or iPad and a second target. Turn on **Show on-screen keyboard when away** for
+the Apple device.
+
+- [ ] A device paired before this feature subscribes to consumer keys, or (iPhone) does after
+      forgetting and pairing again; the log's hint says so when it hasn't
+- [ ] Switching away (shortcut, shake, a click on another card, `host <n>`, This PC) shows the
+      on-screen keyboard on the Apple device; switching back hides it
+- [ ] Switching from the Apple device to **all hosts** shows the keyboard; back hides it
+- [ ] With the setting off, switching sends nothing; turning it off while away still hides the
+      keyboard on return
+- [ ] `Ctrl+D+K` while driving the Apple device toggles its keyboard; on This PC, or on a device
+      with the setting off, it sends nothing and the log says why; no letter types locally
+- [ ] On This PC with a file selected in File Explorer, `Ctrl+D+K` and `Ctrl+D+C` delete
+      nothing; a plain `Ctrl+D` still deletes it (on release), and in a browser still bookmarks
+- [ ] Holding `Ctrl+D+K` toggles only once
+- [ ] The keyboard button appears beside the toggle only while the toggle is on, toggles that
+      device from any target, and Narrator reads its name
+- [ ] Out of step (e.g. switch apps on the iPad while away): one press of the button or
+      `Ctrl+D+K` fixes the device, and the following switches away and back are right again
+- [ ] iPhone: switching away from the home screen (no text field) still keeps it in step
+- [ ] iPad: switching away from the home screen puts it out of step (expected, iPadOS ignores
+      Eject without a text field); the button fixes it
+- [ ] Disconnecting the device while away, then reconnecting and selecting it, sends no Eject
+- [ ] `eject`, `host <n> eject` and `host <n> show-keyboard on|off` match the app; `host` shows
+      `[on-screen keyboard when away]`; editing `onscreen-keyboard.json` reaches a running app
+- [ ] An Android device and a Mac with the setting off are unaffected by switching
+
 ## 3. Capture mode (CLI)
 
 - [ ] `capture` refuses to arm when no host is subscribed

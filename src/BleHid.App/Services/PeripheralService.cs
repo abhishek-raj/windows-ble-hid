@@ -309,6 +309,21 @@ public sealed class PeripheralService : INotifyPropertyChanged
         option.IncludedInSwitching = _peripheral.IsIncludedInSwitching(host);
     }
 
+    public void SetShowKeyboardWhenAway(TargetOption option, bool enabled)
+    {
+        if (_peripheral is null || option.Host is not { } host) return;
+        if (!_peripheral.SetShowKeyboardWhenAway(host, enabled, out var error))
+            Append($"[host] could not save the on-screen keyboard setting: {error}");
+        option.ShowKeyboardWhenAway = _peripheral.ShowKeyboardWhenAwayFor(host);
+    }
+
+    /// <summary>Sends Eject to the device; the peripheral logs whether it went.</summary>
+    public async Task ToggleOnScreenKeyboardAsync(TargetOption option)
+    {
+        if (_peripheral is null || option.Host is not { } host) return;
+        await _peripheral.ToggleOnScreenKeyboardAsync(host);
+    }
+
     /// <summary>Moves a host and rebuilds the list in its new order before returning.</summary>
     public void MoveHost(TargetOption option, HostMove move)
     {
@@ -334,6 +349,7 @@ public sealed class PeripheralService : INotifyPropertyChanged
             option.IsoKeySwap = _peripheral.IsoKeySwapFor(host);
             option.ReverseScroll = _peripheral.ReverseScrollFor(host);
             option.IncludedInSwitching = _peripheral.IsIncludedInSwitching(host);
+            option.ShowKeyboardWhenAway = _peripheral.ShowKeyboardWhenAwayFor(host);
         }
         // A new order changes the host signature, which rebuilds the list in that order. Names
         // haven't changed, so this needs no name lookup and can run at once.
@@ -373,7 +389,8 @@ public sealed class PeripheralService : INotifyPropertyChanged
                 CanMoveDown = i < hosts.Count - 1,
                 IsoKeySwap = _peripheral.IsoKeySwapFor(hosts[i]),
                 ReverseScroll = _peripheral.ReverseScrollFor(hosts[i]),
-                IncludedInSwitching = _peripheral.IsIncludedInSwitching(hosts[i])
+                IncludedInSwitching = _peripheral.IsIncludedInSwitching(hosts[i]),
+                ShowKeyboardWhenAway = _peripheral.ShowKeyboardWhenAwayFor(hosts[i])
             });
         }
 

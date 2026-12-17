@@ -9,7 +9,7 @@ namespace BleHid.Core;
 /// </summary>
 public static class CaptureSession
 {
-    internal enum Queued { Report, MouseReport, SwitchHost, GoLocal }
+    internal enum Queued { Report, MouseReport, SwitchHost, GoLocal, OnScreenKeyboard }
 
     internal readonly record struct InputReport(Queued Kind,
         KeyModifiers Modifiers = KeyModifiers.None, byte[]? Usages = null,
@@ -165,6 +165,13 @@ public static class CaptureSession
                             continue;
                         }
 
+                        if (key.Kind == Queued.OnScreenKeyboard)
+                        {
+                            // Logs where it went, or why it couldn't go anywhere.
+                            await peripheral.ToggleOnScreenKeyboardAsync();
+                            continue;
+                        }
+
                         if (key.Kind is Queued.SwitchHost or Queued.GoLocal)
                         {
                             // Read before the target moves: this is the host we are leaving, and
@@ -237,6 +244,11 @@ public static class CaptureSession
         capture.SwitchHostRequested += () =>
         {
             reports.EnqueueTargetChange(Queued.SwitchHost);
+            Wake();
+        };
+        capture.OnScreenKeyboardRequested += () =>
+        {
+            reports.EnqueueTargetChange(Queued.OnScreenKeyboard);
             Wake();
         };
         capture.StopRequested += () =>

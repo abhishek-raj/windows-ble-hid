@@ -37,6 +37,10 @@ public sealed class BleHidPeripheral : IAsyncDisposable
     private readonly HostSelectionWatcher _isoKeySwap = new(AppPaths.IsoKeySwapConfig);
     private readonly HostSelectionWatcher _reverseScroll = new(AppPaths.ReverseScrollConfig);
     private readonly DeviceOrderWatcher _deviceOrder = new(AppPaths.DeviceOrderConfig);
+    private readonly HostSelectionWatcher _showKeyboardWhenAway = new(AppPaths.OnScreenKeyboardConfig);
+    private readonly OnScreenKeyboardTracker _keyboards = new();
+    // Two overlapping press/release pairs reach a host as one press, which loses a toggle.
+    private readonly SemaphoreSlim _ejectSending = new(1, 1);
     private int _pacingWarningLogged;
     private string? _selectedHostId;
     private bool _localOnly;
@@ -126,6 +130,7 @@ public sealed class BleHidPeripheral : IAsyncDisposable
             : GattProtectionLevel.Plain;
         _isoKeySwap.Changed += OnHostSettingsChanged;
         _reverseScroll.Changed += OnHostSettingsChanged;
+        _showKeyboardWhenAway.Changed += OnHostSettingsChanged;
         _deviceOrder.Changed += order => OnHostSettingsChanged(order.Warning);
     }
 
@@ -492,6 +497,10 @@ public sealed class BleHidPeripheral : IAsyncDisposable
                 .Where(pair => pair.Value.ConnectionStatus == BluetoothConnectionStatus.Connected)
                 .Select(pair => pair.Key),
             _selectedHostId is null ? "all hosts disconnected" : "selected host disconnected");
+
+        // After the return to this PC above, which may have counted the host as just left: a
+        // disconnected iOS device shows its on-screen keyboard anyway and starts afresh on return.
+        _keyboards.Forget(sender.DeviceId);
     }
 
     [SupportedOSPlatform("windows10.0.22000.0")]
@@ -587,6 +596,13 @@ public sealed class BleHidPeripheral : IAsyncDisposable
     /// <summary>Turns reverse scrolling on or off for a host and saves it, like <see cref="SetIsoKeySwap"/>.</summary>
     public bool SetReverseScroll(HostTarget host, bool enabled, out string? error) =>
         SetHostSetting(_reverseScroll, AppPaths.ReverseScrollConfig, "reverse scrolling", host, enabled, out error);
+
+    /// <summary>Whether the host's on-screen keyboard is shown with Eject while input is elsewhere.</summary>
+    public bool ShowKeyboardWhenAwayFor(HostTarget host) => _showKeyboardWhenAway.Current.IsEnabledFor(host.Address, host.Name);
+
+    /// <summary>Turns showing the on-screen keyboard while away on or off for a host, like <see cref="SetIsoKeySwap"/>.</summary>
+    public bool SetShowKeyboardWhenAway(HostTarget host, bool enabled, out string? error) =>
+        SetHostSetting(_showKeyboardWhenAway, AppPaths.OnScreenKeyboardConfig, "on-screen keyboard while away", host, enabled, out error);
 
     private bool SetHostSetting(HostSelectionWatcher watcher, string path, string label, HostTarget host, bool enabled,
         out string? error)
@@ -733,26 +749,89 @@ public sealed class BleHidPeripheral : IAsyncDisposable
     }
 
     /// <summary>
-    /// Presses and releases one consumer control key (e.g. <see cref="HidReports.ConsumerEject"/>)
-    /// on the current target. False when input is on this PC, or the target hasn't subscribed to
-    /// consumer reports, which a host paired before they existed won't do until it pairs again.
+    /// Sends Eject by hand, to bring a device's on-screen keyboard back in step with what BleHid
+    /// expects (shown while away, hidden while driving it). Without a host (Ctrl+D+K, CLI eject)
+    /// it goes only to the device input is on, and only if that device has the setting on; with
+    /// a host (card button, host n eject) it goes there. What BleHid recorded is left alone,
+    /// so the automatic Ejects stay in step once the user has fixed the device.
     /// </summary>
-    public async Task<bool> SendConsumerKeyAsync(ushort usage)
+    public async Task<HostTarget?> ToggleOnScreenKeyboardAsync(HostTarget? host = null)
     {
-        if (_localOnly || _consumerInput is null) return false;
-        var target = _selectedHostId;
-        if (!_consumerInput.SubscribedClients.Any(client =>
-                target is null || string.Equals(client.Session.DeviceId.Id, target, StringComparison.OrdinalIgnoreCase)))
+        var id = host?.DeviceId ?? SpecificTarget;
+        var target = id is null
+            ? null
+            : Hosts().FirstOrDefault(candidate => string.Equals(candidate.DeviceId, id, StringComparison.OrdinalIgnoreCase));
+        if (target is null)
         {
-            Log?.Invoke("[hid] the target hasn't subscribed to consumer keys - forget the PC on it and pair again");
+            Log?.Invoke(host is null
+                ? "[hid] the on-screen keyboard shortcut works on a host you are driving, not this PC or all hosts"
+                : $"[hid] {host.Display} is not connected - nothing sent");
+            return null;
+        }
+
+        if (host is null && !ShowKeyboardWhenAwayFor(target))
+        {
+            Log?.Invoke($"[hid] on-screen keyboard when away is off for {target.Display} - nothing sent");
+            return null;
+        }
+
+        return await SendEjectToAsync(target.DeviceId, "toggled by hand") ? target : null;
+    }
+
+    /// <summary>The single host input goes to; null for this PC and for all hosts.</summary>
+    private string? SpecificTarget => _localOnly ? null : _selectedHostId;
+
+    /// <summary>
+    /// Eject toggles the iOS on-screen keyboard: sent to the host input just left, it brings the
+    /// keyboard back there while the link stays up; sent again on return, it hides it.
+    /// </summary>
+    private void SyncOnScreenKeyboards(string? previousHostId)
+    {
+        foreach (var hostId in _keyboards.OnTargetChanged(previousHostId, SpecificTarget, CanShowKeyboardWhenAway))
+        {
+            var reason = string.Equals(hostId, previousHostId, StringComparison.OrdinalIgnoreCase)
+                ? "shown while away"
+                : "hidden on return";
+            _ = SendEjectToAsync(hostId, reason);
+        }
+    }
+
+    private bool CanShowKeyboardWhenAway(string hostId) =>
+        IsLiveHost(hostId) && ConsumerSubscriber(hostId) is not null &&
+        ShowKeyboardWhenAwayFor(new HostTarget(hostId, ShortAddress(hostId), _hostNames.GetValueOrDefault(hostId)));
+
+    private GattSubscribedClient? ConsumerSubscriber(string hostId) =>
+        _consumerInput?.SubscribedClients.FirstOrDefault(client =>
+            string.Equals(client.Session.DeviceId.Id, hostId, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Presses and releases Eject on one host only, whatever the current target is.</summary>
+    private async Task<bool> SendEjectToAsync(string hostId, string reason)
+    {
+        if (ConsumerSubscriber(hostId) is not { } client)
+        {
+            Log?.Invoke($"[hid] {ShortAddress(hostId)} hasn't subscribed to consumer keys - forget the PC on it and pair again");
             return false;
         }
 
-        await NotifyAsync(_consumerInput, HidReports.Consumer(usage));
-        await Task.Delay(30);
-        await NotifyAsync(_consumerInput, HidReports.Consumer(0));
-        Log?.Invoke($"[hid] consumer key 0x{usage:x2} sent to {SelectedHostDisplay}");
-        return true;
+        await _ejectSending.WaitAsync();
+        try
+        {
+            await _consumerInput!.NotifyValueAsync(
+                CryptographicBuffer.CreateFromByteArray(HidReports.Consumer(HidReports.ConsumerEject)), client);
+            await Task.Delay(30);
+            await _consumerInput.NotifyValueAsync(CryptographicBuffer.CreateFromByteArray(HidReports.Consumer(0)), client);
+            Log?.Invoke($"[hid] on-screen keyboard {reason} on {ShortAddress(hostId)}");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log?.Invoke($"[hid] could not send Eject to {ShortAddress(hostId)}: {ex.Message}");
+            return false;
+        }
+        finally
+        {
+            _ejectSending.Release();
+        }
     }
 
     public Task SendMouseAsync(MouseButtons buttons, int dx, int dy, int wheel)    {
@@ -809,8 +888,10 @@ public sealed class BleHidPeripheral : IAsyncDisposable
         var next = DeviceOrder.NextInCycle(hosts, _localOnly ? null : _selectedHostId, IsIncludedInSwitching);
         if (next >= 0)
         {
+            var previous = SpecificTarget;
             _localOnly = false;
             _selectedHostId = hosts[next].DeviceId;
+            SyncOnScreenKeyboards(previous);
             TargetChanged?.Invoke();
             return hosts[next].Display;
         }
@@ -822,18 +903,22 @@ public sealed class BleHidPeripheral : IAsyncDisposable
 
     public string SelectLocal()
     {
+        var previous = SpecificTarget;
         _localOnly = true;
         _selectedHostId = null;
         _warnedMissingHost = false;
+        SyncOnScreenKeyboards(previous);
         TargetChanged?.Invoke();
         return LocalDisplay;
     }
 
     public void SelectAllHosts()
     {
+        var previous = SpecificTarget;
         _localOnly = false;
         _selectedHostId = null;
         _warnedMissingHost = false;
+        SyncOnScreenKeyboards(previous);
         TargetChanged?.Invoke();
     }
 
@@ -841,9 +926,11 @@ public sealed class BleHidPeripheral : IAsyncDisposable
     {
         var hosts = Hosts();
         if (index < 0 || index >= hosts.Count) return false;
+        var previous = SpecificTarget;
         _localOnly = false;
         _selectedHostId = hosts[index].DeviceId;
         _warnedMissingHost = false;
+        SyncOnScreenKeyboards(previous);
         TargetChanged?.Invoke();
         return true;
     }
@@ -931,6 +1018,7 @@ public sealed class BleHidPeripheral : IAsyncDisposable
         _isoKeySwap.Dispose();
         _reverseScroll.Dispose();
         _deviceOrder.Dispose();
+        _showKeyboardWhenAway.Dispose();
         if (_provider is not null)
         {
             _provider.AdvertisementStatusChanged -= OnAdvertisementStatusChanged;

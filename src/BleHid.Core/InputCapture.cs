@@ -16,6 +16,11 @@ public sealed class InputCapture : IDisposable
     /// <summary>Set for keys that send an E0 prefix: the navigation cluster, Keypad Enter, Keypad /.</summary>
     private const uint LLKHF_EXTENDED = 0x01;
     private const int VK_LCONTROL = 0xA2;
+    private const int VK_C = 0x43, VK_D = 0x44, VK_K = 0x4B;
+    // Marks keys sent with SendInput, so the hook lets them through instead of handling them twice.
+    private static readonly IntPtr OwnInjectionMarker = 0x424C4548;
+    private const uint INPUT_KEYBOARD = 1;
+    private const uint KEYEVENTF_EXTENDEDKEY = 0x0001, KEYEVENTF_KEYUP = 0x0002;
     // Windows synthesizes this Left Control scan code for AltGr layouts. It is not a key press.
     private const uint AltGrSyntheticControlScanCode = 0x21D;
     private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
@@ -51,6 +56,9 @@ public sealed class InputCapture : IDisposable
     private int _centerX, _centerY;
     private int _keyboardEvents, _mouseEvents, _rearms;
     private bool _switchLatched;
+    private bool _keyboardLatched;
+    private HeldKey? _heldD;
+    private readonly record struct HeldKey(uint ScanCode, bool Extended);
     private bool _capsLockSwitchLatched;
     private bool _localAltGrSyntheticControl;
     // Set from a settings-watcher thread while the hook thread reads it.
@@ -73,7 +81,33 @@ public sealed class InputCapture : IDisposable
     public event Action? StopRequested;
     /// <summary>The configured stop/start shortcut was pressed while input was redirected.</summary>
     public event Action? TogglePeripheralRequested;
+    /// <summary>Ctrl+D+K was pressed: show or hide a host's on-screen keyboard.</summary>
+    public event Action? OnScreenKeyboardRequested;
     public event Action<string>? Log;
+
+    internal readonly record struct LocalKey(int VirtualKey, bool IsDown, uint ScanCode, bool Extended);
+
+    /// <summary>Sends keys to Windows past this hook; true when all of them went. Replaced in tests.</summary>
+    internal Func<IReadOnlyList<LocalKey>, bool> InjectLocalKeys { get; set; } = SendLocalKeys;
+
+    private static bool SendLocalKeys(IReadOnlyList<LocalKey> keys)
+    {
+        var inputs = keys.Select(key => new INPUT
+        {
+            type = INPUT_KEYBOARD,
+            u = new InputUnion
+            {
+                ki = new KEYBDINPUT
+                {
+                    wVk = (ushort)key.VirtualKey,
+                    wScan = (ushort)key.ScanCode,
+                    dwFlags = (key.IsDown ? 0 : KEYEVENTF_KEYUP) | (key.Extended ? KEYEVENTF_EXTENDEDKEY : 0),
+                    dwExtraInfo = OwnInjectionMarker
+                }
+            }
+        }).ToArray();
+        return SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>()) == inputs.Length;
+    }
 
     public bool IsRunning => _running;
 
@@ -127,6 +161,8 @@ public sealed class InputCapture : IDisposable
     {
         if (_running) return;
         _running = true;
+        // A Ctrl+D still undecided when capture last stopped must not replay on the next key.
+        _heldD = null;
 
         // The hook reports physical pixels, but GetSystemMetrics/SetCursorPos are virtualised for a
         // DPI-unaware process. On a scaled display that mismatch adds a constant offset to every
@@ -355,6 +391,9 @@ public sealed class InputCapture : IDisposable
         if (code != HC_ACTION) return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
 
         var data = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
+        // Keys this class sent itself, already handled when they first arrived.
+        if (data.dwExtraInfo == OwnInjectionMarker) return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
+
         var message = (int)wParam;
         var isDown = message is WM_KEYDOWN or WM_SYSKEYDOWN;
         var virtualKey = (int)data.vkCode;
@@ -368,6 +407,52 @@ public sealed class InputCapture : IDisposable
     /// alone cannot: Windows has already applied the local layout and Num Lock state.
     /// </summary>
     internal bool HandleKeyboardEvent(int virtualKey, bool isDown, uint scanCode = 0, bool extended = false)
+    {
+        // Ctrl+D is held back until the next key shows whether it starts Ctrl+D+C or Ctrl+D+K,
+        // so the shortcuts don't leak Ctrl+D, which deletes the selection in File Explorer.
+        if (_heldD is { } held)
+        {
+            if (isDown && virtualKey == VK_D) return true; // auto-repeat while undecided
+            _heldD = null;
+            if (!(isDown && virtualKey is VK_C or VK_K))
+                return HandleAfterHeldD(held, virtualKey, isDown, scanCode, extended);
+            // Completes a shortcut, so D is never delivered.
+        }
+        else if (isDown && virtualKey == VK_D && MayStartDShortcut())
+        {
+            _keyboardEvents++;
+            _pressedVirtualKeys.Add(VK_D);
+            _heldD = new HeldKey(scanCode, extended);
+            return true;
+        }
+
+        return HandleKeyboardEventCore(virtualKey, isDown, scanCode, extended);
+    }
+
+    // Only plain Ctrl+D waits. With Shift, Alt or Win held it could be a stop and start
+    // shortcut or AltGr, which should act on the press.
+    private bool MayStartDShortcut() =>
+        IsDown(0x11) && !IsDown(0x12) &&
+        !_pressedVirtualKeys.Overlaps([0xA0, 0xA1, 0x5B, 0x5C, VK_D, VK_C, VK_K]);
+
+    /// <summary>D turned out not to start a shortcut: delivers it, then the key that showed that.</summary>
+    private bool HandleAfterHeldD(HeldKey held, int virtualKey, bool isDown, uint scanCode, bool extended)
+    {
+        var dGoesToWindows = !HandleKeyboardEventCore(VK_D, true, held.ScanCode, held.Extended);
+        var swallowed = HandleKeyboardEventCore(virtualKey, isDown, scanCode, extended);
+        if (!dGoesToWindows) return swallowed;
+
+        // Windows hasn't seen D, and a key let through now would reach it first, so both are
+        // sent again in order and this one is swallowed.
+        var keys = new List<LocalKey> { new(VK_D, true, held.ScanCode, held.Extended) };
+        if (!swallowed) keys.Add(new(virtualKey, isDown, scanCode, extended));
+        if (InjectLocalKeys(keys)) return true;
+
+        Log?.Invoke("  [hook] could not pass Ctrl+D on to this PC");
+        return swallowed;
+    }
+
+    private bool HandleKeyboardEventCore(int virtualKey, bool isDown, uint scanCode, bool extended)
     {
         _keyboardEvents++;
 
@@ -414,6 +499,19 @@ public sealed class InputCapture : IDisposable
             {
                 _switchLatched = true;
                 RequestHostSwitch();
+            }
+            return true;
+        }
+
+        // Ctrl+D+K shows or hides a host's on-screen keyboard, latched the same way. Not a
+        // Ctrl+Alt chord, so it can't take a character from AltGr on any layout.
+        if (!isDown && virtualKey is 0x44 or 0x4B) _keyboardLatched = false;
+        if (isDown && IsDown(0x11) && _pressedVirtualKeys.Contains(0x44) && _pressedVirtualKeys.Contains(0x4B))
+        {
+            if (!_keyboardLatched)
+            {
+                _keyboardLatched = true;
+                OnScreenKeyboardRequested?.Invoke();
             }
             return true;
         }
@@ -669,6 +767,40 @@ public sealed class InputCapture : IDisposable
         public uint mouseData, flags, time;
         public IntPtr dwExtraInfo;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct INPUT
+    {
+        public uint type;
+        public InputUnion u;
+    }
+
+    // MOUSEINPUT is the largest member, so it sets the size SendInput checks.
+    [StructLayout(LayoutKind.Explicit)]
+    private struct InputUnion
+    {
+        [FieldOffset(0)] public MOUSEINPUT mi;
+        [FieldOffset(0)] public KEYBDINPUT ki;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MOUSEINPUT
+    {
+        public int dx, dy;
+        public uint mouseData, dwFlags, time;
+        public IntPtr dwExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KEYBDINPUT
+    {
+        public ushort wVk, wScan;
+        public uint dwFlags, time;
+        public IntPtr dwExtraInfo;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint SendInput(uint cInputs, INPUT[] pInputs, int cbSize);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MSG
