@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from localization/ru.json by tools/BleHid.Translations. Do not edit; see TRANSLATING.md. -->
+<resources>
+    <string name="monitor_notification_channel">Подключение BleHid</string>
+    <string name="monitor_notification_title">Мониторинг BleHid</string>
+    <string name="monitor_notification_text">Поддерживается диагностическое подключение Bluetooth</string>
+    <string name="stop_monitoring">Остановить</string>
+    <string name="share_diagnostics">Поделиться диагностикой</string>
+    <string name="events_empty">События подключения появятся здесь.</string>
+    <string name="no_computer">Нет связанного компьютера</string>
+    <string name="allow_nearby_devices">Доступ к устройствам поблизости</string>
+    <string name="find_computer">Найти компьютер</string>
+    <string name="change_computer">Сменить компьютер</string>
+    <string name="connection_monitor">Монитор подключения</string>
+    <string name="monitor_waiting">Ожидание связанного компьютера</string>
+    <string name="monitor_off">Выкл</string>
+    <string name="monitor_connecting">Открываем диагностическое подключение GATT</string>
+    <string name="monitor_discovering">Читаем базу удалённых служб</string>
+    <string name="monitor_ready">Подключено, следим за изменениями базы</string>
+    <string name="monitor_retrying">Следующая попытка через %1$s с</string>
+    <string name="monitor_failed">Не удалось подключиться</string>
+    <string name="state_idle">ОЖИДАНИЕ</string>
+    <string name="state_connecting">ПОДКЛЮЧЕНИЕ</string>
+    <string name="state_discovering">ПОИСК СЛУЖБ</string>
+    <string name="state_ready">ГОТОВО</string>
+    <string name="state_retrying">ПОВТОР</string>
+    <string name="state_failed">ОШИБКА</string>
+    <string name="section_database">БАЗА GATT</string>
+    <string name="metric_reports">Отчёты</string>
+    <string name="metric_hash">Хеш</string>
+    <string name="metric_services">Службы</string>
+    <string name="metric_changed">Изменений</string>
+    <string name="metric_presence">Присутствие</string>
+    <string name="value_present">Рядом</string>
+    <string name="value_unknown">Неизвестно</string>
+    <string name="hash_saved">Сохранён</string>
+    <string name="hash_same">Совпадает</string>
+    <string name="hash_changed">Изменился</string>
+    <string name="presence_nearby">Рядом</string>
+    <string name="presence_away">Далеко</string>
+    <string name="section_recovery">ВОССТАНОВЛЕНИЕ</string>
+    <string name="retry_gatt">Повторить GATT</string>
+    <string name="connect_input">Подключить ввод</string>
+    <string name="bluetooth_settings">Настройки Bluetooth</string>
+    <string name="settings_required">Android %1$s требует системных настроек, чтобы переподключить профиль ввода.</string>
+    <string name="open_bluetooth_settings">Открыть настройки Bluetooth</string>
+    <string name="section_events">СОБЫТИЯ</string>
+</resources>
