@@ -1,8 +1,8 @@
 # Translating BLE HID
 
-BLE HID is available in English, German (Deutsch) and Simplified Chinese (简体中文). Every
-translation is contributed through a GitHub issue. You do not need Git, a code editor, or
-a build environment.
+BLE HID is available in English, German (Deutsch), Russian (Русский) and Simplified
+Chinese (简体中文). Every translation is contributed through a GitHub issue. You do
+not need Git, a code editor, or a build environment.
 
 - [Translators](#translators)
 - [Maintainers](#maintainers)
